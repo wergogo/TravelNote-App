@@ -38,10 +38,13 @@ fun HomeScreen(
     }
     val trips by vm.trips.collectAsState()
     val isLoading by vm.isLoading.collectAsState()
+    val loadError by vm.loadError.collectAsState()
 
     HomeContent(
         trips = trips,
         isLoading = isLoading,
+        loadError = loadError,
+        onRetry = vm::retry,
         onTripClick = onTripClick,
         onCreateTrip = onCreateTrip,
         onJoinTrip = onJoinTrip,
@@ -53,6 +56,8 @@ fun HomeScreen(
 internal fun HomeContent(
     trips: List<Trip>,
     isLoading: Boolean,
+    loadError: String? = null,
+    onRetry: () -> Unit = {},
     onTripClick: (String) -> Unit,
     onCreateTrip: () -> Unit,
     onJoinTrip: () -> Unit,
@@ -94,6 +99,13 @@ internal fun HomeContent(
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
+                loadError != null && trips.isEmpty() -> {
+                    EmptyState(
+                        message = loadError,
+                        modifier = Modifier.align(Alignment.Center),
+                        action = { PrimaryButton("Retry", onRetry) }
+                    )
+                }
                 trips.isEmpty() -> {
                     EmptyState(
                         message = "No trips yet",
@@ -109,6 +121,10 @@ internal fun HomeContent(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        // The list below may be out of date: say so and offer a retry.
+                        if (loadError != null) {
+                            item { LoadErrorBanner(message = loadError, onRetry = onRetry) }
+                        }
                         items(trips) { trip ->
                             TripCard(
                                 trip = trip,
@@ -118,6 +134,28 @@ internal fun HomeContent(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LoadErrorBanner(message: String, onRetry: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.weight(1f).padding(vertical = 12.dp)
+            )
+            TextButton(onClick = onRetry) { Text("Retry") }
         }
     }
 }
@@ -175,6 +213,22 @@ private fun HomeScreenEmptyPreview() {
         HomeContent(
             trips = emptyList(),
             isLoading = false,
+            onTripClick = {},
+            onCreateTrip = {},
+            onJoinTrip = {},
+            onProfileClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun HomeScreenErrorPreview() {
+    TravelnoteTheme {
+        HomeContent(
+            trips = emptyList(),
+            isLoading = false,
+            loadError = "Couldn't load your trips. Check your connection and try again.",
             onTripClick = {},
             onCreateTrip = {},
             onJoinTrip = {},

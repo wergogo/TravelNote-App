@@ -455,6 +455,51 @@ describe('deleting a trip', () => {
     await assertSucceeds(deleteTrip(as('alice'), 'big1', 'BIG111', ['alice', ...members]));
   });
 
+  // What the app does before that batch (FirebaseTripRepository.deleteTrip): find the day
+  // documents and every entry under the trip's dates, and delete them while still a member.
+  const clearDays = async (db, tripId, dateKeys) => {
+    const dayDocs = (await getDocs(collection(db, `trips/${tripId}/days`))).docs.map((d) => d.ref);
+    const keys = [...new Set([...dateKeys, ...dayDocs.map((ref) => ref.id)])];
+    const snaps = await Promise.all(keys.flatMap((key) =>
+      ['events', 'expenses', 'notes'].map((kind) => getDocs(collection(db, `trips/${tripId}/days/${key}/${kind}`)))));
+    const entries = snaps.flatMap((snap) => snap.docs.map((d) => d.ref));
+    const batch = writeBatch(db);
+    for (const ref of [...entries, ...dayDocs]) batch.delete(ref);
+    await batch.commit();
+    return entries.length + dayDocs.length;
+  };
+  const tripDates = ['2026-07-01', '2026-07-02', '2026-07-03'];
+
+  test("the owner clears the trip's days and everyone's entries, then deletes the trip", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, `trips/open1/days/${DAY}`), { date: DAY, stayName: 'Hotel', stayCost: 90 });
+      // A stay left outside the trip's dates after they were edited.
+      await setDoc(doc(db, 'trips/open1/days/2026-06-30'), { date: '2026-06-30', stayName: 'Early', stayCost: 0 });
+    });
+    const db = as('alice');
+    // bob's event and note, alice's pre-1.0.2 expense, and the two stays.
+    assert.equal(await assertSucceeds(clearDays(db, 'open1', tripDates)), 5);
+    await assertSucceeds(deleteTrip(db, 'open1', 'OPEN11', ['alice', 'bob', 'dave']));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const left = await getDocs(collection(ctx.firestore(), `trips/open1/days/${DAY}/events`));
+      assert.equal(left.size, 0);
+    });
+  });
+
+  test("clearing a busy trip in one batch stays within the rules' lookup limits", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      for (let i = 0; i < 40; i++) {
+        await setDoc(doc(db, `trips/open1/days/${tripDates[i % 3]}/expenses/x${i}`), {
+          category: 'food', amount: 1, description: `#${i}`, placeLabel: '', authorId: 'bob',
+          authorNickname: 'bob', authorAvatarId: 'avatar_01', createdBy: 'bob', createdAt: new Date(),
+        });
+      }
+    });
+    assert.equal(await assertSucceeds(clearDays(as('alice'), 'open1', tripDates)), 43);
+  });
+
   test('tombstones cannot be read or removed', async () => {
     await deleteTrip(as('alice'), 'open1', 'OPEN11', ['alice', 'bob', 'dave']);
     await assertFails(getDoc(doc(as('alice'), 'deletedTrips/open1')));

@@ -18,6 +18,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertFalse
 
 class DayDetailViewModelTest {
     @get:Rule val mainRule = MainDispatcherRule()
@@ -154,5 +155,18 @@ class DayDetailViewModelTest {
         assertEquals("Not allowed: event", vm.deleteEvent("e1").exceptionOrNull()?.message)
         assertEquals("Not allowed: expense", vm.deleteExpense("x1").exceptionOrNull()?.message)
         assertEquals("Not allowed: note", vm.deleteNote("n1").exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `a trip deleted while one of its days is open is reported as missing`() = runTest {
+        trips.tripsSource.value = listOf(Trip(id = "t1", name = "Rome"))
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertFalse(vm.tripMissing.value)
+
+        trips.tripsSource.value = emptyList()
+        advanceUntilIdle()
+
+        assertTrue(vm.tripMissing.value)
     }
 }

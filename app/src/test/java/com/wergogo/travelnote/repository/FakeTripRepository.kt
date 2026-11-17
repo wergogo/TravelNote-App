@@ -23,6 +23,9 @@ class FakeTripRepository : TripRepository {
     /** When set, [observeMyTrips] emits nothing until it completes (simulates a slow first load). */
     var tripsEmissionGate: CompletableDeferred<Unit>? = null
 
+    /** When set, [observeMyTrips] fails with it, like a listener that errors. */
+    var tripsError: Throwable? = null
+
     var createResult: Result<Trip> = Result.success(Trip(id = "trip-1", joinCode = "ABC123"))
     var updateResult: Result<Unit> = Result.success(Unit)
     var joinResult: Result<String> = Result.success("trip-1")
@@ -54,6 +57,7 @@ class FakeTripRepository : TripRepository {
 
     override fun observeMyTrips(): Flow<List<Trip>> = flow {
         tripsEmissionGate?.await()
+        tripsError?.let { throw it }
         emitAll(tripsSource)
     }
     override fun observeTrip(tripId: String): Flow<Trip?> =

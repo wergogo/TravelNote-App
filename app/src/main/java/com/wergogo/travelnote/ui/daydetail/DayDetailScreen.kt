@@ -47,6 +47,7 @@ import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.AuthorTag
 import com.wergogo.travelnote.ui.components.CategoryChip
 import com.wergogo.travelnote.ui.components.EmptyState
+import com.wergogo.travelnote.ui.components.TripUnavailable
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import kotlinx.coroutines.launch
 
@@ -59,6 +60,7 @@ fun DayDetailScreen(
     onAddExpense: () -> Unit,
     onEditExpense: (expenseId: String) -> Unit,
     onAddNote: () -> Unit,
+    onTripGone: () -> Unit,
     onBack: () -> Unit
 ) {
     val app = LocalContext.current.applicationContext as TravelNoteApplication
@@ -70,6 +72,7 @@ fun DayDetailScreen(
     val events by vm.events.collectAsState()
     val expenses by vm.expenses.collectAsState()
     val notes by vm.notes.collectAsState()
+    val tripMissing by vm.tripMissing.collectAsState()
     val coroutineScope = rememberCoroutineScope()
 
     DayDetailContent(
@@ -86,6 +89,8 @@ fun DayDetailScreen(
         onDeleteEvent = { id -> coroutineScope.launch { vm.deleteEvent(id) } },
         onDeleteExpense = { id -> coroutineScope.launch { vm.deleteExpense(id) } },
         onDeleteNote = { id -> coroutineScope.launch { vm.deleteNote(id) } },
+        tripMissing = tripMissing,
+        onTripGone = onTripGone,
         onBack = onBack
     )
 }
@@ -105,6 +110,8 @@ internal fun DayDetailContent(
     onDeleteEvent: (String) -> Unit,
     onDeleteExpense: (String) -> Unit,
     onDeleteNote: (String) -> Unit,
+    tripMissing: Boolean = false,
+    onTripGone: () -> Unit = {},
     onBack: () -> Unit
 ) {
     // Delete confirmation state
@@ -173,16 +180,23 @@ internal fun DayDetailContent(
                 title = dateKey,
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = onAddEvent) { Icon(Icons.Default.Event, "Add event") }
-                    IconButton(onClick = onAddExpense) { Icon(Icons.Default.AttachMoney, "Add expense") }
-                    IconButton(onClick = onAddNote) { Icon(Icons.Default.EditNote, "Add note") }
+                    if (!tripMissing) {
+                        IconButton(onClick = onAddEvent) { Icon(Icons.Default.Event, "Add event") }
+                        IconButton(onClick = onAddExpense) { Icon(Icons.Default.AttachMoney, "Add expense") }
+                        IconButton(onClick = onAddNote) { Icon(Icons.Default.EditNote, "Add note") }
+                    }
                 }
             )
         }
     ) { innerPadding ->
         val isEmpty = events.isEmpty() && expenses.isEmpty() && notes.isEmpty()
 
-        if (isEmpty) {
+        if (tripMissing) {
+            TripUnavailable(
+                onBackToTrips = onTripGone,
+                modifier = Modifier.fillMaxSize().padding(innerPadding)
+            )
+        } else if (isEmpty) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -193,7 +207,7 @@ internal fun DayDetailContent(
             }
         }
 
-        if (!isEmpty) LazyColumn(
+        if (!tripMissing && !isEmpty) LazyColumn(
             modifier = Modifier.padding(innerPadding),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

@@ -17,6 +17,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertFalse
 
 class TripOverviewViewModelTest {
     @get:Rule val mainRule = MainDispatcherRule()
@@ -252,5 +253,18 @@ class TripOverviewViewModelTest {
 
         val ids = vm.daySummaries.value.getValue("2025-05-01").events.map { it.id }
         assertEquals(listOf("nine-thirty", "ten"), ids)
+    }
+
+    @Test
+    fun `a trip deleted while it is open is reported as missing`() = runTest {
+        trips.tripsSource.value = listOf(trip)
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertFalse(vm.tripMissing.value)
+
+        trips.tripsSource.value = emptyList()
+        advanceUntilIdle()
+
+        assertTrue(vm.tripMissing.value)
     }
 }

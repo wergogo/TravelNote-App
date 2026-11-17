@@ -14,8 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -26,6 +24,7 @@ import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.data.model.Trip
 import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.ui.components.AppTopBar
+import com.wergogo.travelnote.ui.components.rememberJoinCodeCopier
 import com.wergogo.travelnote.ui.theme.Success
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import kotlinx.coroutines.launch
@@ -45,7 +44,7 @@ fun MembersScreen(
     val members by vm.members.collectAsState()
     val memberSpending by vm.memberSpending.collectAsState()
     val coroutineScope = rememberCoroutineScope()
-    val clipboardManager = LocalClipboardManager.current
+    val copyJoinCode = rememberJoinCodeCopier()
 
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showLeaveDialog by remember { mutableStateOf(false) }
@@ -90,7 +89,7 @@ fun MembersScreen(
         memberSpending = memberSpending,
         currency = trip?.currency ?: "USD",
         isOwner = vm.currentUserId == trip?.ownerId,
-        onCopyCode = { clipboardManager.setText(AnnotatedString(trip?.joinCode ?: "")) },
+        onCopyCode = { trip?.joinCode?.takeIf { it.isNotBlank() }?.let(copyJoinCode) },
         onRegenerateCode = { coroutineScope.launch { vm.regenerateJoinCode() } },
         onDeleteTrip = { showDeleteDialog = true },
         onLeaveTrip = { showLeaveDialog = true },

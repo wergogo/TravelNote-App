@@ -6,6 +6,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.wergogo.travelnote.data.repository.AuthRepository
 
+/** Something@something.something: enough to catch typos; Firebase does the real check. */
+private val EMAIL_SHAPE = Regex("""[^@\s]+@[^@\s]+\.[^@\s]+""")
+
 class RegisterViewModel(private val authRepo: AuthRepository) : ViewModel() {
     var email by mutableStateOf("")
     var password by mutableStateOf("")
@@ -21,6 +24,7 @@ class RegisterViewModel(private val authRepo: AuthRepository) : ViewModel() {
 
     suspend fun register(): Boolean {
         if (nickname.isBlank()) { errorMessage = "Nickname is required"; return false }
+        if (!EMAIL_SHAPE.matches(email.trim())) { errorMessage = "Enter a valid email address"; return false }
         if (password != confirmPassword) { errorMessage = "Passwords do not match"; return false }
         if (password.length < 6) { errorMessage = "Password must be at least 6 characters"; return false }
         isLoading = true

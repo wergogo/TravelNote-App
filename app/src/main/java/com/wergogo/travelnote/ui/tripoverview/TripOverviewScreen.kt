@@ -7,30 +7,33 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material.icons.filled.UnfoldMore
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +55,8 @@ import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.BudgetBar
 import com.wergogo.travelnote.ui.components.EmptyState
 import com.wergogo.travelnote.ui.components.MemberAvatarRow
+import com.wergogo.travelnote.ui.components.TripUnavailable
+import com.wergogo.travelnote.ui.components.rememberJoinCodeCopier
 import com.wergogo.travelnote.ui.theme.Success
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.DefaultImages
@@ -63,6 +68,7 @@ fun TripOverviewScreen(
     onDayClick: (dateKey: String) -> Unit,
     onEditTrip: () -> Unit,
     onMembersClick: () -> Unit,
+    onTripGone: () -> Unit,
     onBack: () -> Unit
 ) {
     val app = LocalContext.current.applicationContext as TravelNoteApplication
@@ -73,8 +79,9 @@ fun TripOverviewScreen(
     val members by vm.members.collectAsState()
     val spent by vm.spent.collectAsState()
     val daySummaries by vm.daySummaries.collectAsState()
+    val tripMissing by vm.tripMissing.collectAsState()
     val currentUid = vm.currentUserId
-    val coroutineScope = rememberCoroutineScope()
+    val copyJoinCode = rememberJoinCodeCopier()
 
     TripOverviewContent(
         trip = trip,
@@ -82,9 +89,12 @@ fun TripOverviewScreen(
         spent = spent,
         daySummaries = daySummaries,
         isOwner = currentUid == trip?.ownerId,
+        tripMissing = tripMissing,
         onDayClick = onDayClick,
         onEditTrip = onEditTrip,
         onMembersClick = onMembersClick,
+        onCopyCode = copyJoinCode,
+        onTripGone = onTripGone,
         onBack = onBack
     )
 }
@@ -96,9 +106,12 @@ internal fun TripOverviewContent(
     spent: Double,
     daySummaries: Map<String, DaySummary>,
     isOwner: Boolean,
+    tripMissing: Boolean = false,
     onDayClick: (dateKey: String) -> Unit,
     onEditTrip: () -> Unit,
     onMembersClick: () -> Unit,
+    onCopyCode: (String) -> Unit = {},
+    onTripGone: () -> Unit = {},
     onBack: () -> Unit
 ) {
     var expanded by rememberSaveable { mutableStateOf(true) }
@@ -109,19 +122,26 @@ internal fun TripOverviewContent(
                 title = trip?.name ?: "Trip",
                 onBack = onBack,
                 actions = {
-                    if (isOwner) {
-                        IconButton(onClick = onEditTrip) {
-                            Icon(Icons.Default.Edit, "Edit trip")
+                    if (trip != null) {
+                        if (isOwner) {
+                            IconButton(onClick = onEditTrip) {
+                                Icon(Icons.Default.Edit, "Edit trip")
+                            }
                         }
-                    }
-                    IconButton(onClick = onMembersClick) {
-                        Icon(Icons.Default.Group, "Members")
+                        IconButton(onClick = onMembersClick) {
+                            Icon(Icons.Default.Group, "Members")
+                        }
                     }
                 }
             )
         }
     ) { innerPadding ->
-        if (trip == null) {
+        if (tripMissing) {
+            TripUnavailable(
+                onBackToTrips = onTripGone,
+                modifier = Modifier.padding(innerPadding).fillMaxSize()
+            )
+        } else if (trip == null) {
             EmptyState(
                 message = "Loading trip...",
                 modifier = Modifier
@@ -166,10 +186,17 @@ internal fun TripOverviewContent(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Row {
-                                SuggestionChip(
-                                    onClick = {},
-                                    label = { Text("Code: ${trip.joinCode}") }
+                            if (trip.joinCode.isNotBlank()) {
+                                AssistChip(
+                                    onClick = { onCopyCode(trip.joinCode) },
+                                    label = { Text("Code: ${trip.joinCode}") },
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Default.ContentCopy,
+                                            contentDescription = "Copy join code",
+                                            modifier = Modifier.size(AssistChipDefaults.IconSize)
+                                        )
+                                    }
                                 )
                             }
                             MemberAvatarRow(members = members)

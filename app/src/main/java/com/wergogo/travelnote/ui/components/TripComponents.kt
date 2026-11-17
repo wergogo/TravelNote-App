@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -221,3 +222,20 @@ private fun formatDateRange(start: String, end: String): String = try {
     val e = LocalDate.parse(end).format(fmt)
     "$s \u2013 $e"
 } catch (e: Exception) { "$start \u2013 $end" }
+
+/** Shown in place of a trip's screens once it has been deleted or the user is no longer a member. */
+@Composable
+fun TripUnavailable(onBackToTrips: () -> Unit, modifier: Modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        EmptyState(
+            message = "This trip is no longer available. It may have been deleted, or you're no longer a member.",
+            action = {
+                PrimaryButton(
+                    text = "Back to My Trips",
+                    onClick = onBackToTrips,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp)
+                )
+            }
+        )
+    }
+}

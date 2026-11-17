@@ -37,8 +37,17 @@ class DayDetailViewModel(
     private val _notes = MutableStateFlow<List<Note>>(emptyList())
     val notes: StateFlow<List<Note>> = _notes.asStateFlow()
 
+    private val _tripMissing = MutableStateFlow(false)
+    /** True once the trip turns out not to exist: deleted, or no longer readable by this user. */
+    val tripMissing: StateFlow<Boolean> = _tripMissing.asStateFlow()
+
     init {
-        viewModelScope.launch { tripRepo.observeTrip(tripId).collect { _trip.value = it } }
+        viewModelScope.launch {
+            tripRepo.observeTrip(tripId).collect {
+                _trip.value = it
+                _tripMissing.value = it == null
+            }
+        }
         viewModelScope.launch { dayRepo.observeDay(tripId, dateKey).collect { _day.value = it } }
         // Firestore returns events in the order they were added; show them by time of day.
         viewModelScope.launch {

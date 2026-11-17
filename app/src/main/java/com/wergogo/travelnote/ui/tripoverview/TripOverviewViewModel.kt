@@ -43,6 +43,10 @@ class TripOverviewViewModel(
     private val _daySummaries = MutableStateFlow<Map<String, DaySummary>>(emptyMap())
     val daySummaries: StateFlow<Map<String, DaySummary>> = _daySummaries.asStateFlow()
 
+    private val _tripMissing = MutableStateFlow(false)
+    /** True once the trip turns out not to exist: deleted, or no longer readable by this user. */
+    val tripMissing: StateFlow<Boolean> = _tripMissing.asStateFlow()
+
     val currentUserId: String?
         get() = authRepo.currentUserId
 
@@ -50,7 +54,10 @@ class TripOverviewViewModel(
 
     init {
         viewModelScope.launch {
-            tripRepo.observeTrip(tripId).collect { _trip.value = it }
+            tripRepo.observeTrip(tripId).collect {
+                _trip.value = it
+                _tripMissing.value = it == null
+            }
         }
         viewModelScope.launch {
             tripRepo.observeMembers(tripId).collect { _members.value = it }

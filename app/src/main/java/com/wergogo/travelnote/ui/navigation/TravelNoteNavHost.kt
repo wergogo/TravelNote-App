@@ -35,6 +35,13 @@ fun TravelNoteNavHost(
     val app = LocalContext.current.applicationContext as TravelNoteApplication
     val container: AppContainer = app.container
 
+    // After a trip is deleted, left, or found gone: back to the trip list, dropping its screens.
+    val backToTrips: () -> Unit = {
+        navController.navigate(Screen.Home.route) {
+            popUpTo(Screen.Home.route) { inclusive = true }
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = Screen.Splash.route,
@@ -138,6 +145,7 @@ fun TravelNoteNavHost(
                 },
                 onEditTrip = { navController.navigate(Screen.EditTrip.route(tripId)) },
                 onMembersClick = { navController.navigate(Screen.Members.route(tripId)) },
+                onTripGone = backToTrips,
                 onBack = { navController.popBackStack() }
             )
         }
@@ -169,6 +177,7 @@ fun TravelNoteNavHost(
                 onAddExpense = { navController.navigate("expense/$tripId/$dateKey") },
                 onEditExpense = { expenseId -> navController.navigate("expense/$tripId/$dateKey?expenseId=$expenseId") },
                 onAddNote = { navController.navigate("note/$tripId/$dateKey") },
+                onTripGone = backToTrips,
                 onBack = { navController.popBackStack() }
             )
         }
@@ -203,11 +212,7 @@ fun TravelNoteNavHost(
             MembersScreen(
                 tripId = tripId,
                 onBack = { navController.popBackStack() },
-                onTripLeft = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Home.route) { inclusive = true }
-                    }
-                }
+                onTripLeft = backToTrips
             )
         }
         composable(

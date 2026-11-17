@@ -39,8 +39,8 @@ import com.wergogo.travelnote.ui.theme.Success
 import com.wergogo.travelnote.ui.theme.Warning
 import com.wergogo.travelnote.util.DefaultImages
 import com.wergogo.travelnote.util.formatMoney
+import com.wergogo.travelnote.util.tripDateRangeLabel
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /** A card showing trip cover image, name, date range, member avatars, and status pill. */
 @Composable
@@ -80,7 +80,7 @@ fun TripCard(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = formatDateRange(trip.startDate, trip.endDate),
+                    text = tripDateRangeLabel(trip.startDate, trip.endDate),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -215,13 +215,6 @@ fun BudgetBar(
         }
     }
 }
-
-private fun formatDateRange(start: String, end: String): String = try {
-    val fmt = DateTimeFormatter.ofPattern("MMM d")
-    val s = LocalDate.parse(start).format(fmt)
-    val e = LocalDate.parse(end).format(fmt)
-    "$s \u2013 $e"
-} catch (e: Exception) { "$start \u2013 $end" }
 
 /** Shown in place of a trip's screens once it has been deleted or the user is no longer a member. */
 @Composable

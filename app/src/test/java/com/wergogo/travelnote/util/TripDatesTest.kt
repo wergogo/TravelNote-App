@@ -1,9 +1,36 @@
 package com.wergogo.travelnote.util
 
+import com.wergogo.travelnote.DefaultLocaleRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+
+class DateLabelsTest {
+    @get:Rule val localeRule = DefaultLocaleRule()   // Locale.US
+
+    @Test
+    fun `a day is shown as month and day`() {
+        assertEquals("07/28", dayLabel("2026-07-28"))
+        assertEquals("01/05", dayLabel("2027-01-05"))
+    }
+
+    @Test
+    fun `an unreadable day is shown as stored`() {
+        assertEquals("someday", dayLabel("someday"))
+    }
+
+    @Test
+    fun `a trip's range is shown with short month names`() {
+        assertEquals("Jul 28 – Aug 13", tripDateRangeLabel("2026-07-28", "2026-08-13"))
+    }
+
+    @Test
+    fun `an unreadable range is shown as stored`() {
+        assertEquals("? – 2026-08-13", tripDateRangeLabel("?", "2026-08-13"))
+    }
+}
 
 class TripDatesErrorTest {
     @Test

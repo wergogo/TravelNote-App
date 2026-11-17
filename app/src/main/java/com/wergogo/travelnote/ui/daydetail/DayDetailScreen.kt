@@ -49,6 +49,7 @@ import com.wergogo.travelnote.ui.components.CategoryChip
 import com.wergogo.travelnote.ui.components.EmptyState
 import com.wergogo.travelnote.ui.components.TripUnavailable
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
+import com.wergogo.travelnote.util.dayLabel
 import kotlinx.coroutines.launch
 
 @Composable
@@ -177,7 +178,7 @@ internal fun DayDetailContent(
     Scaffold(
         topBar = {
             AppTopBar(
-                title = dateKey,
+                title = dayLabel(dateKey),
                 onBack = onBack,
                 actions = {
                     if (!tripMissing) {

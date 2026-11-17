@@ -60,7 +60,9 @@ import com.wergogo.travelnote.ui.components.rememberJoinCodeCopier
 import com.wergogo.travelnote.ui.theme.Success
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.DefaultImages
+import com.wergogo.travelnote.util.dayLabel
 import com.wergogo.travelnote.util.generateDateKeys
+import com.wergogo.travelnote.util.tripDateRangeLabel
 
 @Composable
 fun TripOverviewScreen(
@@ -182,7 +184,7 @@ internal fun TripOverviewContent(
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = "${trip.startDate} \u2013 ${trip.endDate}",
+                                text = tripDateRangeLabel(trip.startDate, trip.endDate),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -248,7 +250,7 @@ internal fun TripOverviewContent(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(dateKey, style = MaterialTheme.typography.bodyMedium)
+                                Text(dayLabel(dateKey), style = MaterialTheme.typography.bodyMedium)
                                 Icon(Icons.Default.ChevronRight, contentDescription = null)
                             }
 

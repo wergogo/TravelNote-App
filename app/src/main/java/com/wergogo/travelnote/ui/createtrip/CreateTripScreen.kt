@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -48,6 +47,7 @@ import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.CoverPicker
+import com.wergogo.travelnote.ui.components.CurrencyPicker
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.DefaultImages
@@ -245,21 +245,20 @@ internal fun TripFormContent(
                 }
             }
 
-            // 5. Budget row
+            // 5. Budget row: the two fields share the width so "Currency" never wraps
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = totalBudget,
                     onValueChange = onTotalBudgetChange,
                     label = { Text("Budget") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = currency,
-                    onValueChange = onCurrencyChange,
-                    label = { Text("Currency") },
                     singleLine = true,
-                    modifier = Modifier.width(88.dp)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1.1f)
+                )
+                CurrencyPicker(
+                    currency = currency,
+                    onCurrencyChange = onCurrencyChange,
+                    modifier = Modifier.weight(1f)
                 )
             }
 

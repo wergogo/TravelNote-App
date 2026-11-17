@@ -3,7 +3,6 @@ package com.wergogo.travelnote.ui.addexpense
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,8 +24,10 @@ import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.data.model.ExpenseCategory
 import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.ui.components.AppTopBar
+import com.wergogo.travelnote.ui.components.OptionGrid
 import com.wergogo.travelnote.ui.components.PayerSelector
 import com.wergogo.travelnote.ui.components.PrimaryButton
+import com.wergogo.travelnote.ui.components.expenseCategoryOptions
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import kotlinx.coroutines.launch
 
@@ -129,20 +130,13 @@ internal fun AddExpenseContent(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Category selector
-            Text("Category")
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ExpenseCategory.entries.forEach { cat ->
-                    FilterChip(
-                        selected = category == cat,
-                        onClick = { onCategoryChange(cat) },
-                        label = { Text(cat.name.lowercase().replaceFirstChar { it.uppercase() }) }
-                    )
-                }
-            }
+            // Category selector: every category visible at once, no scrolling
+            Text("Category", style = MaterialTheme.typography.labelLarge)
+            OptionGrid(
+                options = expenseCategoryOptions(),
+                selected = category,
+                onSelect = onCategoryChange
+            )
 
             // Amount field
             OutlinedTextField(

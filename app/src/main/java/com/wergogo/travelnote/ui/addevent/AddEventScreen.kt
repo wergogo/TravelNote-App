@@ -16,8 +16,10 @@ import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.data.model.EventType
 import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.ui.components.AppTopBar
+import com.wergogo.travelnote.ui.components.OptionGrid
 import com.wergogo.travelnote.ui.components.PayerSelector
 import com.wergogo.travelnote.ui.components.PrimaryButton
+import com.wergogo.travelnote.ui.components.eventTypeOptions
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import kotlinx.coroutines.launch
 
@@ -118,19 +120,12 @@ internal fun AddEventContent(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 1. Type selector
-            Text("Event Type")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = eventType == EventType.FLIGHT,
-                    onClick = { onEventTypeChange(EventType.FLIGHT) },
-                    label = { Text("Flight") }
-                )
-                FilterChip(
-                    selected = eventType == EventType.ACTIVITY,
-                    onClick = { onEventTypeChange(EventType.ACTIVITY) },
-                    label = { Text("Activity") }
-                )
-            }
+            Text("Event type", style = MaterialTheme.typography.labelLarge)
+            OptionGrid(
+                options = eventTypeOptions(),
+                selected = eventType,
+                onSelect = onEventTypeChange
+            )
 
             // 2. Time field
             OutlinedTextField(

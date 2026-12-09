@@ -12,10 +12,28 @@ val OnPrimaryContainer = Color(0xFF00201F)
 val Secondary = Color(0xFFE76F51)
 val OnSecondary = Color(0xFFFFFFFF)
 
+// Secondary container — light coral, for selected chips and tonal buttons
+val SecondaryContainer = Color(0xFFFFDBD1)
+val OnSecondaryContainer = Color(0xFF3B0A00)
+
+// Tertiary — transport teal
+val Tertiary = Color(0xFF2A9D8F)
+val OnTertiary = Color(0xFFFFFFFF)
+val TertiaryContainer = Color(0xFFC8EEE8)
+val OnTertiaryContainer = Color(0xFF00201C)
+
 // Backgrounds
 val Background = Color(0xFFFBF8F4)   // warm off-white / sand
 val Surface = Color(0xFFFFFFFF)
 val SurfaceVariant = Color(0xFFEFEAE2)
+// Card and sheet surfaces: sand tints instead of Material's default lavender
+val SurfaceContainerLowest = Color(0xFFFFFFFF)
+val SurfaceContainerLow = Color(0xFFF8F5F0)
+val SurfaceContainer = Color(0xFFF4F0EA)
+val SurfaceContainerHigh = Color(0xFFF1ECE5)
+val SurfaceContainerHighest = Color(0xFFEDE7DF)
+val Outline = Color(0xFF8A8479)
+val OutlineVariant = Color(0xFFD9D2C7)
 
 // Text
 val OnSurface = Color(0xFF1C1B17)

@@ -177,6 +177,12 @@ fun TravelNoteNavHost(
                 onAddExpense = { navController.navigate("expense/$tripId/$dateKey") },
                 onEditExpense = { expenseId -> navController.navigate("expense/$tripId/$dateKey?expenseId=$expenseId") },
                 onAddNote = { navController.navigate("note/$tripId/$dateKey") },
+                onOpenDay = { otherDay ->
+                    // Hop to another day in place, so Back still returns to the trip page.
+                    navController.navigate(Screen.DayDetail.route(tripId, otherDay)) {
+                        popUpTo(Screen.DayDetail.route) { inclusive = true }
+                    }
+                },
                 onTripGone = backToTrips,
                 onBack = { navController.popBackStack() }
             )

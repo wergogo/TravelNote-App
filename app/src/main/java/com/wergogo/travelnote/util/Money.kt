@@ -40,15 +40,22 @@ fun amountInputText(value: Double): String =
 
 /**
  * An amount for display: "$1,200.00", "¥1,200", "CHF 12.00". Listed currencies show their symbol
- * and their own number of decimals; other stored text is shown before the amount ("Yen 1,234.50").
+ * and their own number of decimals. A trip whose currency was typed as a bare symbol before the
+ * picker existed ("$") reads the same way, with two decimals. Other stored text is shown before
+ * the amount ("Yen 1,234.50").
  * Grouping and the decimal point don't depend on the device locale, matching [parseAmount]. The
  * currency is user text, so it's never used as part of a format pattern.
  */
 fun formatMoney(currency: String, amount: Double): String {
     val option = currencyOption(currency)
+    // "$" alone: a listed symbol that isn't also a code (so not "CHF").
+    val bareSymbol = if (option == null) {
+        CURRENCIES.firstOrNull { it.symbol != it.code && it.symbol == currency.trim() }?.symbol
+    } else null
     val digits = groupedDigits(abs(amount), option?.let { minorDigits(it.code) } ?: 2)
     val sign = if (amount < 0 && digits.any { it in '1'..'9' }) "-" else ""
     return when {
+        bareSymbol != null -> "$sign$bareSymbol$digits"
         option == null -> "$sign$currency $digits"
         option.symbol == option.code -> "$sign${option.symbol} $digits"
         else -> "$sign${option.symbol}$digits"

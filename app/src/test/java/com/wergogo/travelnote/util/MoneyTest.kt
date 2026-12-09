@@ -99,6 +99,13 @@ class MoneyTest {
     }
 
     @Test
+    fun `a currency typed as a symbol before the picker reads like one`() {
+        assertEquals("$885.00", formatMoney("$", 885.0))
+        assertEquals("€38.50", formatMoney(" € ", 38.5))
+        assertEquals("-$5.00", formatMoney("$", -5.0))
+    }
+
+    @Test
     fun `unlisted currency text is shown before the amount`() {
         assertEquals("Yen 1,234.50", formatMoney("Yen", 1234.5))
         assertEquals("%x 12.50", formatMoney("%x", 12.5))   // a percent sign is not a format code

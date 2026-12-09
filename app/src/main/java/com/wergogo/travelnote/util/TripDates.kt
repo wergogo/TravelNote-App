@@ -3,6 +3,8 @@ package com.wergogo.travelnote.util
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.time.format.TextStyle
+import java.util.Locale
 
 private val DAY_LABEL = DateTimeFormatter.ofPattern("MM/dd")
 private val SHORT_DATE = DateTimeFormatter.ofPattern("MMM d")
@@ -12,6 +14,13 @@ fun dayLabel(dateKey: String): String = try {
     LocalDate.parse(dateKey).format(DAY_LABEL)
 } catch (_: DateTimeParseException) {
     dateKey
+}
+
+/** A trip day's weekday for display: "2026-07-28" → "Tue", in English like the rest of the app. */
+fun weekdayLabel(dateKey: String): String = try {
+    LocalDate.parse(dateKey).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+} catch (_: DateTimeParseException) {
+    ""
 }
 
 /** A trip's dates for display: "Jul 28 – Aug 13". If either date is unreadable, both are shown as stored. */

@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.util.Locale
 
 class DateLabelsTest {
     @get:Rule val localeRule = DefaultLocaleRule()   // Locale.US
@@ -29,6 +30,18 @@ class DateLabelsTest {
     @Test
     fun `an unreadable range is shown as stored`() {
         assertEquals("? – 2026-08-13", tripDateRangeLabel("?", "2026-08-13"))
+    }
+
+    @Test
+    fun `a day's weekday is its short English name, whatever the device language`() {
+        assertEquals("Tue", weekdayLabel("2026-07-28"))
+        Locale.setDefault(Locale.GERMANY)   // restored by localeRule
+        assertEquals("Wed", weekdayLabel("2026-07-29"))
+    }
+
+    @Test
+    fun `an unreadable day has no weekday`() {
+        assertEquals("", weekdayLabel("someday"))
     }
 }
 

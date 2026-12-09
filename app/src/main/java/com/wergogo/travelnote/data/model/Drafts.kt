@@ -15,9 +15,13 @@ data class EventDraft(
     val type: EventType,
     val time: String,            // "HH:mm"
     val cost: Double,
-    val flightNumber: String = "",
-    val depAirport: String = "", // IATA 3-letter, uppercase
-    val arrAirport: String = "", // IATA 3-letter, uppercase
+    // Route fields: flights upper-case their codes, other routes keep the text as typed
+    val departFrom: String = "",
+    val arriveAt: String = "",
+    val carrier: String = "",
+    val arrivalTime: String = "",   // "HH:mm" or blank
+    val arrivesNextDay: Boolean = false,
+    val booking: String = "",
     val title: String = "",
     val locationName: String = "",
     val eventId: String? = null, // null = add, non-null = edit existing

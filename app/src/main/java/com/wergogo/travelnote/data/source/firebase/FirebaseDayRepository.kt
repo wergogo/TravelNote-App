@@ -106,9 +106,13 @@ class FirebaseDayRepository(
             "type" to draft.type.name.lowercase(),
             "time" to draft.time,
             "cost" to draft.cost,
-            "flightNumber" to draft.flightNumber,
-            "depAirport" to draft.depAirport,
-            "arrAirport" to draft.arrAirport,
+            // Route fields keep the keys flights have always used, so 1.0.2 still reads flights.
+            "flightNumber" to draft.carrier,
+            "depAirport" to draft.departFrom,
+            "arrAirport" to draft.arriveAt,
+            "arrivalTime" to draft.arrivalTime,
+            "arrivesNextDay" to draft.arrivesNextDay,
+            "booking" to draft.booking,
             "title" to draft.title,
             "locationName" to draft.locationName,
             "authorId" to author.first,
@@ -214,16 +218,18 @@ class FirebaseDayRepository(
     // ── Document mappers ──────────────────────────────────────────────────────
 
     private fun com.google.firebase.firestore.DocumentSnapshot.toEvent(): Event? = try {
-        val typeStr = getString("type") ?: "activity"
-        val type = if (typeStr == "flight") EventType.FLIGHT else EventType.ACTIVITY
+        val type = EventType.fromStored(getString("type"))
         Event(
             id = id,
             type = type,
             time = getString("time") ?: "",
             cost = getDouble("cost") ?: 0.0,
-            flightNumber = getString("flightNumber") ?: "",
-            depAirport = getString("depAirport") ?: "",
-            arrAirport = getString("arrAirport") ?: "",
+            carrier = getString("flightNumber") ?: "",
+            departFrom = getString("depAirport") ?: "",
+            arriveAt = getString("arrAirport") ?: "",
+            arrivalTime = getString("arrivalTime") ?: "",
+            arrivesNextDay = getBoolean("arrivesNextDay") ?: false,
+            booking = getString("booking") ?: "",
             title = getString("title") ?: "",
             locationName = getString("locationName") ?: "",
             authorId = getString("authorId") ?: "",

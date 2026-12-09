@@ -1,6 +1,17 @@
 package com.wergogo.travelnote.data.model
 
-enum class EventType { FLIGHT, ACTIVITY }
+/** What an event is. Every type except [ACTIVITY] is a journey from A to B: a "route". */
+enum class EventType {
+    ACTIVITY, FLIGHT, TRAIN, BUS, FERRY, CAR;
+
+    val isRoute: Boolean get() = this != ACTIVITY
+
+    companion object {
+        /** Reads a stored "flight", "train" …; anything else, or nothing, is an activity, as in 1.0.2. */
+        fun fromStored(value: String?): EventType =
+            entries.firstOrNull { it.name.equals(value?.trim(), ignoreCase = true) } ?: ACTIVITY
+    }
+}
 
 enum class ExpenseCategory {
     FOOD, TRANSPORT, SHOPPING, ACCOMMODATION, OTHER;
@@ -53,11 +64,14 @@ data class Event(
     val type: EventType = EventType.ACTIVITY,
     val time: String = "",         // "HH:mm"
     val cost: Double = 0.0,
-    // Flight fields
-    val flightNumber: String = "",
-    val depAirport: String = "",
-    val arrAirport: String = "",
-    // Activity fields
+    // Route fields (flight, train, bus, ferry, car)
+    val departFrom: String = "",
+    val arriveAt: String = "",
+    val carrier: String = "",          // operator and number, e.g. "TGV 6611"
+    val arrivalTime: String = "",      // "HH:mm", optional
+    val arrivesNextDay: Boolean = false,
+    val booking: String = "",          // booking code or seat, optional
+    // Activity fields (a route also stores a readable title, which 1.0.2 shows)
     val title: String = "",
     val locationName: String = "",
     // Author snapshot

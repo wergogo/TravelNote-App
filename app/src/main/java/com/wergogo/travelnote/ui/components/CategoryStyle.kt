@@ -1,13 +1,16 @@
 package com.wergogo.travelnote.ui.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsBoat
 import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Hotel
 import androidx.compose.material.icons.filled.LocalActivity
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.Train
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.wergogo.travelnote.data.model.EventType
@@ -43,16 +46,21 @@ val EventType.label: String
     get() = when (this) {
         EventType.ACTIVITY -> "Activity"
         EventType.FLIGHT -> "Flight"
+        EventType.TRAIN -> "Train"
+        EventType.BUS -> "Bus"
+        EventType.FERRY -> "Ferry"
+        EventType.CAR -> "Car"
     }
 
 val EventType.color: Color
-    get() = when (this) {
-        EventType.ACTIVITY -> Secondary
-        EventType.FLIGHT -> CategoryTransport
-    }
+    get() = if (isRoute) CategoryTransport else Secondary
 
 val EventType.icon: ImageVector
     get() = when (this) {
         EventType.ACTIVITY -> Icons.Default.LocalActivity
         EventType.FLIGHT -> Icons.Default.Flight
+        EventType.TRAIN -> Icons.Default.Train
+        EventType.BUS -> Icons.Default.DirectionsBus
+        EventType.FERRY -> Icons.Default.DirectionsBoat
+        EventType.CAR -> Icons.Default.DirectionsCar
     }

@@ -11,6 +11,7 @@ import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.data.repository.AuthRepository
 import com.wergogo.travelnote.data.repository.DayRepository
 import com.wergogo.travelnote.data.repository.TripRepository
+import com.wergogo.travelnote.ui.components.label
 import com.wergogo.travelnote.util.amountInputText
 import com.wergogo.travelnote.util.normalizeTime
 import com.wergogo.travelnote.util.parseAmount
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+private val TIME_SHAPE = Regex("""\d{1,2}:\d{2}""")
 
 class AddEventViewModel(
     private val dayRepo: DayRepository,
@@ -30,11 +33,16 @@ class AddEventViewModel(
 ) : ViewModel() {
 
     var eventType by mutableStateOf(EventType.ACTIVITY)
-    var time by mutableStateOf("")         // "HH:mm"
+    var time by mutableStateOf("")         // "HH:mm"; the departure time for a route
     var cost by mutableStateOf("")
-    var flightNumber by mutableStateOf("")
-    var depAirport by mutableStateOf("")
-    var arrAirport by mutableStateOf("")
+    // Route fields (flight, train, bus, ferry, car)
+    var departFrom by mutableStateOf("")
+    var arriveAt by mutableStateOf("")
+    var carrier by mutableStateOf("")      // operator and number, e.g. "TGV 6611"
+    var arrivalTime by mutableStateOf("")  // "HH:mm", optional
+    var arrivesNextDay by mutableStateOf(false)
+    var booking by mutableStateOf("")      // booking code or seat, optional
+    // Activity fields
     var title by mutableStateOf("")
     var locationName by mutableStateOf("")
     var isLoading by mutableStateOf(false)
@@ -74,9 +82,12 @@ class AddEventViewModel(
                         eventType = ev.type
                         time = ev.time
                         cost = amountInputText(ev.cost)
-                        flightNumber = ev.flightNumber
-                        depAirport = ev.depAirport
-                        arrAirport = ev.arrAirport
+                        departFrom = ev.departFrom
+                        arriveAt = ev.arriveAt
+                        carrier = ev.carrier
+                        arrivalTime = ev.arrivalTime
+                        arrivesNextDay = ev.arrivesNextDay
+                        booking = ev.booking
                         title = ev.title
                         locationName = ev.locationName
                         // Restore the original payer
@@ -95,32 +106,34 @@ class AddEventViewModel(
     }
 
     suspend fun save(): Boolean {
+        val route = eventType.isRoute
+        val hasArrival = route && arrivalTime.isNotBlank()
         if (time.isBlank()) { errorMessage = "Time is required"; return false }
-        if (!time.trim().matches(Regex("""\d{1,2}:\d{2}"""))) {
-            errorMessage = "Time must be in HH:mm format (e.g. 09:30)"
-            return false
-        }
-        val parts = time.trim().split(":")
-        val h = parts[0].toIntOrNull() ?: -1
-        val m = parts[1].toIntOrNull() ?: -1
-        if (h !in 0..23 || m !in 0..59) {
-            errorMessage = "Invalid time — hours 0-23, minutes 0-59"
-            return false
+        timeProblem(time, name = "Time", rangeName = "time")?.let { errorMessage = it; return false }
+        if (hasArrival) {
+            timeProblem(arrivalTime, name = "Arrival", rangeName = "arrival time")
+                ?.let { errorMessage = it; return false }
         }
         if (cost.isNotBlank() && parseAmount(cost) == null) {
             errorMessage = "Cost must be a valid number"
             return false
         }
-        if (eventType == EventType.FLIGHT && (depAirport.isBlank() || arrAirport.isBlank())) {
-            errorMessage = "Airports are required for flights"
+        if (route && (departFrom.isBlank() || arriveAt.isBlank())) {
+            errorMessage = "From and To are required"
             return false
         }
-        if (eventType == EventType.ACTIVITY && title.isBlank()) {
+        if (!route && title.isBlank()) {
             errorMessage = "Title is required for activities"
             return false
         }
         isLoading = true
         errorMessage = null
+
+        // Flights keep upper-case airport codes and flight numbers; other routes keep what was typed.
+        fun routeText(value: String) =
+            if (eventType == EventType.FLIGHT) value.uppercase().trim() else value.trim()
+        val from = if (route) routeText(departFrom) else ""
+        val to = if (route) routeText(arriveAt) else ""
 
         // Only set author override if a different member is selected
         val isSelf = selectedPayerId == authRepo.currentUserId
@@ -128,10 +141,14 @@ class AddEventViewModel(
             type = eventType,
             time = normalizeTime(time) ?: time.trim(),   // validated above; store as "HH:mm"
             cost = parseAmount(cost) ?: 0.0,   // blank cost = free
-            flightNumber = flightNumber.uppercase().trim(),
-            depAirport = depAirport.uppercase().trim(),
-            arrAirport = arrAirport.uppercase().trim(),
-            title = title.trim(),
+            departFrom = from,
+            arriveAt = to,
+            carrier = if (route) routeText(carrier) else "",
+            arrivalTime = if (hasArrival) normalizeTime(arrivalTime) ?: arrivalTime.trim() else "",
+            arrivesNextDay = hasArrival && arrivesNextDay,
+            booking = if (route) booking.trim() else "",
+            // 1.0.2 shows a type it doesn't know as an activity with this title.
+            title = if (route) "${eventType.label} · $from → $to" else title.trim(),
             locationName = locationName.trim(),
             eventId = editEventId,
             authorId = if (!isSelf) selectedPayerId else null,
@@ -145,5 +162,14 @@ class AddEventViewModel(
             return false
         }
         return true
+    }
+
+    /** Null for a valid "H:mm" or "HH:mm" time, else the message to show. */
+    private fun timeProblem(value: String, name: String, rangeName: String): String? {
+        val text = value.trim()
+        if (!text.matches(TIME_SHAPE)) return "$name must be in HH:mm format (e.g. 09:30)"
+        val (h, m) = text.split(":").map { it.toIntOrNull() ?: -1 }
+        if (h !in 0..23 || m !in 0..59) return "Invalid $rangeName — hours 0-23, minutes 0-59"
+        return null
     }
 }

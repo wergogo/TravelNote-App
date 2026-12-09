@@ -6,6 +6,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -42,6 +43,8 @@ fun AddEventScreen(
     }
     val coroutineScope = rememberCoroutineScope()
     val members by vm.members.collectAsState()
+    // Airport codes read best in capitals; station and place names are kept as typed.
+    val routeInput: (String) -> String = { if (vm.eventType == EventType.FLIGHT) it.uppercase() else it }
 
     AddEventContent(
         isEditMode = vm.isEditMode,
@@ -49,18 +52,24 @@ fun AddEventScreen(
         onEventTypeChange = { vm.eventType = it },
         time = vm.time,
         onTimeChange = { vm.time = it },
-        depAirport = vm.depAirport,
-        onDepAirportChange = { vm.depAirport = it.uppercase() },
-        arrAirport = vm.arrAirport,
-        onArrAirportChange = { vm.arrAirport = it.uppercase() },
-        flightNumber = vm.flightNumber,
-        onFlightNumberChange = { vm.flightNumber = it },
+        departFrom = vm.departFrom,
+        onDepartFromChange = { vm.departFrom = routeInput(it) },
+        arriveAt = vm.arriveAt,
+        onArriveAtChange = { vm.arriveAt = routeInput(it) },
+        carrier = vm.carrier,
+        onCarrierChange = { vm.carrier = it },
         title = vm.title,
         onTitleChange = { vm.title = it },
         locationName = vm.locationName,
         onLocationNameChange = { vm.locationName = it },
         cost = vm.cost,
         onCostChange = { vm.cost = it },
+        arrivalTime = vm.arrivalTime,
+        onArrivalTimeChange = { vm.arrivalTime = it },
+        arrivesNextDay = vm.arrivesNextDay,
+        onArrivesNextDayChange = { vm.arrivesNextDay = it },
+        booking = vm.booking,
+        onBookingChange = { vm.booking = it },
         members = members,
         selectedPayerId = vm.selectedPayerId,
         selectedPayerNickname = vm.selectedPayerNickname,
@@ -83,18 +92,24 @@ internal fun AddEventContent(
     onEventTypeChange: (EventType) -> Unit,
     time: String,
     onTimeChange: (String) -> Unit,
-    depAirport: String,
-    onDepAirportChange: (String) -> Unit,
-    arrAirport: String,
-    onArrAirportChange: (String) -> Unit,
-    flightNumber: String,
-    onFlightNumberChange: (String) -> Unit,
+    departFrom: String,
+    onDepartFromChange: (String) -> Unit,
+    arriveAt: String,
+    onArriveAtChange: (String) -> Unit,
+    carrier: String,
+    onCarrierChange: (String) -> Unit,
     title: String,
     onTitleChange: (String) -> Unit,
     locationName: String,
     onLocationNameChange: (String) -> Unit,
     cost: String,
     onCostChange: (String) -> Unit,
+    arrivalTime: String = "",
+    onArrivalTimeChange: (String) -> Unit = {},
+    arrivesNextDay: Boolean = false,
+    onArrivesNextDayChange: (Boolean) -> Unit = {},
+    booking: String = "",
+    onBookingChange: (String) -> Unit = {},
     members: List<Member> = emptyList(),
     selectedPayerId: String = "",
     selectedPayerNickname: String = "",
@@ -127,41 +142,66 @@ internal fun AddEventContent(
                 onSelect = onEventTypeChange
             )
 
-            // 2. Time field
+            // 2. Time: when the activity starts, or when the route departs
             OutlinedTextField(
                 value = time,
                 onValueChange = onTimeChange,
-                label = { Text("Time (HH:mm)") },
+                label = { Text(if (eventType.isRoute) "Departs (HH:mm)" else "Time (HH:mm)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // 3. Flight-specific fields
-            if (eventType == EventType.FLIGHT) {
+            // 3. Route fields: flight, train, bus, ferry, car
+            if (eventType.isRoute) {
                 OutlinedTextField(
-                    value = depAirport,
-                    onValueChange = onDepAirportChange,
-                    label = { Text("Departure (IATA)") },
+                    value = departFrom,
+                    onValueChange = onDepartFromChange,
+                    label = { Text("From") },
+                    placeholder = { Text(eventType.placeHint) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
-                    value = arrAirport,
-                    onValueChange = onArrAirportChange,
-                    label = { Text("Arrival (IATA)") },
+                    value = arriveAt,
+                    onValueChange = onArriveAtChange,
+                    label = { Text("To") },
+                    placeholder = { Text(eventType.placeHint) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = arrivalTime,
+                        onValueChange = onArrivalTimeChange,
+                        label = { Text("Arrives (optional)") },
+                        placeholder = { Text("HH:mm") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("Next day", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = arrivesNextDay, onCheckedChange = onArrivesNextDayChange)
+                }
+                OutlinedTextField(
+                    value = carrier,
+                    onValueChange = onCarrierChange,
+                    label = { Text("Operator and number") },
+                    placeholder = { Text(eventType.carrierHint) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
-                    value = flightNumber,
-                    onValueChange = onFlightNumberChange,
-                    label = { Text("Flight Number") },
+                    value = booking,
+                    onValueChange = onBookingChange,
+                    label = { Text("Booking code or seat (optional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            // 4. Activity-specific fields
+            // 4. Activity fields
             if (eventType == EventType.ACTIVITY) {
                 OutlinedTextField(
                     value = title,
@@ -217,6 +257,28 @@ internal fun AddEventContent(
     }
 }
 
+/** What goes in a route's From and To fields. */
+private val EventType.placeHint: String
+    get() = when (this) {
+        EventType.FLIGHT -> "Airport, e.g. JFK"
+        EventType.TRAIN -> "Station"
+        EventType.BUS -> "Stop or station"
+        EventType.FERRY -> "Port"
+        EventType.CAR -> "Place"
+        EventType.ACTIVITY -> ""
+    }
+
+/** An example operator and number for each kind of route. */
+private val EventType.carrierHint: String
+    get() = when (this) {
+        EventType.FLIGHT -> "e.g. AF 007"
+        EventType.TRAIN -> "e.g. TGV 6611"
+        EventType.BUS -> "e.g. Bus 42"
+        EventType.FERRY -> "e.g. Sailing 7"
+        EventType.CAR -> "e.g. Rental car"
+        EventType.ACTIVITY -> ""
+    }
+
 @Preview(showBackground = true)
 @Composable
 private fun AddEventActivityPreview() {
@@ -227,12 +289,12 @@ private fun AddEventActivityPreview() {
             onEventTypeChange = {},
             time = "14:30",
             onTimeChange = {},
-            depAirport = "",
-            onDepAirportChange = {},
-            arrAirport = "",
-            onArrAirportChange = {},
-            flightNumber = "",
-            onFlightNumberChange = {},
+            departFrom = "",
+            onDepartFromChange = {},
+            arriveAt = "",
+            onArriveAtChange = {},
+            carrier = "",
+            onCarrierChange = {},
             title = "Visit Eiffel Tower",
             onTitleChange = {},
             locationName = "Champ de Mars, Paris",
@@ -263,18 +325,51 @@ private fun AddEventFlightPreview() {
             onEventTypeChange = {},
             time = "08:00",
             onTimeChange = {},
-            depAirport = "JFK",
-            onDepAirportChange = {},
-            arrAirport = "CDG",
-            onArrAirportChange = {},
-            flightNumber = "AF007",
-            onFlightNumberChange = {},
+            departFrom = "JFK",
+            onDepartFromChange = {},
+            arriveAt = "CDG",
+            onArriveAtChange = {},
+            carrier = "AF007",
+            onCarrierChange = {},
             title = "",
             onTitleChange = {},
             locationName = "",
             onLocationNameChange = {},
             cost = "450.00",
             onCostChange = {},
+            arrivalTime = "21:35",
+            errorMessage = null,
+            isLoading = false,
+            onSave = {},
+            onBack = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AddEventTrainPreview() {
+    TravelnoteTheme {
+        AddEventContent(
+            isEditMode = false,
+            eventType = EventType.TRAIN,
+            onEventTypeChange = {},
+            time = "08:10",
+            onTimeChange = {},
+            departFrom = "Paris Gare de Lyon",
+            onDepartFromChange = {},
+            arriveAt = "Lyon Part-Dieu",
+            onArriveAtChange = {},
+            carrier = "TGV 6611",
+            onCarrierChange = {},
+            title = "",
+            onTitleChange = {},
+            locationName = "",
+            onLocationNameChange = {},
+            cost = "54.00",
+            onCostChange = {},
+            arrivalTime = "10:06",
+            booking = "QX7R2, seat 41",
             errorMessage = null,
             isLoading = false,
             onSave = {},
@@ -293,12 +388,12 @@ private fun EditEventPreview() {
             onEventTypeChange = {},
             time = "10:00",
             onTimeChange = {},
-            depAirport = "",
-            onDepAirportChange = {},
-            arrAirport = "",
-            onArrAirportChange = {},
-            flightNumber = "",
-            onFlightNumberChange = {},
+            departFrom = "",
+            onDepartFromChange = {},
+            arriveAt = "",
+            onArriveAtChange = {},
+            carrier = "",
+            onCarrierChange = {},
             title = "Louvre Museum",
             onTitleChange = {},
             locationName = "Rue de Rivoli, Paris",

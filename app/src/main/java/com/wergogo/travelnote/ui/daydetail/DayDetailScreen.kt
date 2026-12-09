@@ -50,6 +50,8 @@ import com.wergogo.travelnote.ui.components.EmptyState
 import com.wergogo.travelnote.ui.components.TripUnavailable
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.dayLabel
+import com.wergogo.travelnote.util.detail
+import com.wergogo.travelnote.util.headline
 import kotlinx.coroutines.launch
 
 @Composable
@@ -231,17 +233,10 @@ internal fun DayDetailContent(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    if (event.type == EventType.FLIGHT) {
-                                        Text(
-                                            "${event.depAirport} \u2192 ${event.arrAirport}",
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        Text(event.flightNumber, style = MaterialTheme.typography.bodySmall)
-                                    } else {
-                                        Text(event.title, style = MaterialTheme.typography.bodyMedium)
-                                        if (event.locationName.isNotBlank()) {
-                                            Text(event.locationName, style = MaterialTheme.typography.bodySmall)
-                                        }
+                                    Text(event.headline(), style = MaterialTheme.typography.bodyMedium)
+                                    val detail = event.detail()
+                                    if (detail.isNotBlank()) {
+                                        Text(detail, style = MaterialTheme.typography.bodySmall)
                                     }
                                     if (event.cost > 0) {
                                         AmountText(event.cost, currency)
@@ -340,9 +335,9 @@ private fun DayDetailScreenPreview() {
                     type = EventType.FLIGHT,
                     time = "08:00",
                     cost = 450.0,
-                    flightNumber = "AF007",
-                    depAirport = "JFK",
-                    arrAirport = "CDG",
+                    carrier = "AF007",
+                    departFrom = "JFK",
+                    arriveAt = "CDG",
                     title = "",
                     locationName = "",
                     authorId = "user1",
@@ -355,9 +350,9 @@ private fun DayDetailScreenPreview() {
                     type = EventType.ACTIVITY,
                     time = "14:30",
                     cost = 25.0,
-                    flightNumber = "",
-                    depAirport = "",
-                    arrAirport = "",
+                    carrier = "",
+                    departFrom = "",
+                    arriveAt = "",
                     title = "Visit Eiffel Tower",
                     locationName = "Champ de Mars",
                     authorId = "user2",

@@ -110,7 +110,7 @@ fun expenseCategoryOptions(): List<GridOption<ExpenseCategory>> =
 
 /** The event types as grid options, most common first. */
 fun eventTypeOptions(): List<GridOption<EventType>> =
-    listOf(EventType.ACTIVITY, EventType.FLIGHT).map { GridOption(it, it.label, it.icon, it.color) }
+    EventType.entries.map { GridOption(it, it.label, it.icon, it.color) }
 
 @Preview(showBackground = true, widthDp = 360)
 @Composable

@@ -53,9 +53,16 @@ class AddEventViewModelTest {
     private fun AddEventViewModel.fillValidFlight() {
         eventType = EventType.FLIGHT
         time = "08:05"
-        depAirport = "pek"
-        arrAirport = "fco"
-        flightNumber = "ca 959"
+        departFrom = "pek"
+        arriveAt = "fco"
+        carrier = "ca 959"
+    }
+
+    private fun AddEventViewModel.fillValidTrain() {
+        eventType = EventType.TRAIN
+        time = "08:10"
+        departFrom = "Paris Gare de Lyon"
+        arriveAt = "Lyon Part-Dieu"
     }
 
     // ---- validation ----
@@ -125,15 +132,15 @@ class AddEventViewModelTest {
 
     @Test
     fun `flight without airports shows validation error`() = runTest {
-        val vm = addViewModel().apply { fillValidFlight(); arrAirport = "" }
+        val vm = addViewModel().apply { fillValidFlight(); arriveAt = "" }
 
         assertFalse(vm.save())
-        assertEquals("Airports are required for flights", vm.errorMessage)
+        assertEquals("From and To are required", vm.errorMessage)
 
-        vm.arrAirport = "FCO"
-        vm.depAirport = " "
+        vm.arriveAt = "FCO"
+        vm.departFrom = " "
         assertFalse(vm.save())
-        assertEquals("Airports are required for flights", vm.errorMessage)
+        assertEquals("From and To are required", vm.errorMessage)
         assertEquals(0, days.upsertEventCalls)
     }
 
@@ -155,8 +162,8 @@ class AddEventViewModelTest {
     }
 
     @Test
-    fun `activity does not require airports`() = runTest {
-        val vm = addViewModel().apply { fillValidActivity(); depAirport = ""; arrAirport = "" }
+    fun `activity does not require from and to`() = runTest {
+        val vm = addViewModel().apply { fillValidActivity(); departFrom = ""; arriveAt = "" }
 
         assertTrue(vm.save())
     }
@@ -190,15 +197,82 @@ class AddEventViewModelTest {
 
     @Test
     fun `flight draft upper-cases and trims airports and flight number`() = runTest {
-        val vm = addViewModel().apply { fillValidFlight(); flightNumber = " ca 959 " }
+        val vm = addViewModel().apply { fillValidFlight(); carrier = " ca 959 " }
 
         assertTrue(vm.save())
 
         val draft = days.lastEventDraft!!
         assertEquals(EventType.FLIGHT, draft.type)
-        assertEquals("PEK", draft.depAirport)
-        assertEquals("FCO", draft.arrAirport)
-        assertEquals("CA 959", draft.flightNumber)
+        assertEquals("PEK", draft.departFrom)
+        assertEquals("FCO", draft.arriveAt)
+        assertEquals("CA 959", draft.carrier)
+        assertEquals("Flight · PEK → FCO", draft.title)
+    }
+
+    // ---- routes ----
+
+    @Test
+    fun `a train without from or to shows validation error`() = runTest {
+        val vm = addViewModel().apply { fillValidTrain(); arriveAt = " " }
+
+        assertFalse(vm.save())
+
+        assertEquals("From and To are required", vm.errorMessage)
+        assertEquals(0, days.upsertEventCalls)
+    }
+
+    @Test
+    fun `a train draft keeps its text as typed and gets a readable title for older versions`() = runTest {
+        val vm = addViewModel().apply {
+            fillValidTrain()
+            carrier = " TGV 6611 "
+            arrivalTime = "10:06"
+            booking = " QX7R2, seat 41 "
+            cost = "54"
+        }
+
+        assertTrue(vm.save())
+
+        val draft = days.lastEventDraft!!
+        assertEquals(EventType.TRAIN, draft.type)
+        assertEquals("08:10", draft.time)
+        assertEquals("Paris Gare de Lyon", draft.departFrom)
+        assertEquals("Lyon Part-Dieu", draft.arriveAt)
+        assertEquals("TGV 6611", draft.carrier)
+        assertEquals("10:06", draft.arrivalTime)
+        assertFalse(draft.arrivesNextDay)
+        assertEquals("QX7R2, seat 41", draft.booking)
+        assertEquals(54.0, draft.cost, 0.0)
+        // 1.0.2 shows a type it doesn't know as an activity with this title.
+        assertEquals("Train · Paris Gare de Lyon → Lyon Part-Dieu", draft.title)
+    }
+
+    @Test
+    fun `an arrival time is optional but must be a valid time`() = runTest {
+        val vm = addViewModel().apply { fillValidTrain(); arrivalTime = "25:00" }
+
+        assertFalse(vm.save())
+        assertEquals("Invalid arrival time — hours 0-23, minutes 0-59", vm.errorMessage)
+
+        vm.arrivalTime = "10.06"
+        assertFalse(vm.save())
+        assertEquals("Arrival must be in HH:mm format (e.g. 09:30)", vm.errorMessage)
+
+        vm.arrivalTime = "9:05"
+        assertTrue(vm.save())
+        assertEquals("09:05", days.lastEventDraft!!.arrivalTime)
+    }
+
+    @Test
+    fun `next day is kept with an arrival time and dropped without one`() = runTest {
+        val vm = addViewModel().apply { fillValidTrain(); arrivalTime = "06:40"; arrivesNextDay = true }
+
+        assertTrue(vm.save())
+        assertTrue(days.lastEventDraft!!.arrivesNextDay)
+
+        vm.arrivalTime = ""
+        assertTrue(vm.save())
+        assertFalse(days.lastEventDraft!!.arrivesNextDay)
     }
 
     @Test
@@ -323,7 +397,7 @@ class AddEventViewModelTest {
                 Event(id = "other", title = "Other"),
                 Event(
                     id = "e1", type = EventType.FLIGHT, time = "07:45", cost = 320.0,
-                    flightNumber = "BA 12", depAirport = "LHR", arrAirport = "JFK",
+                    carrier = "BA 12", departFrom = "LHR", arriveAt = "JFK",
                     title = "t", locationName = "Terminal 5",
                     authorId = "bob", authorNickname = "Bob", authorAvatarId = "avatar_03"
                 )
@@ -337,14 +411,38 @@ class AddEventViewModelTest {
         assertEquals(EventType.FLIGHT, vm.eventType)
         assertEquals("07:45", vm.time)
         assertEquals("320", vm.cost)
-        assertEquals("BA 12", vm.flightNumber)
-        assertEquals("LHR", vm.depAirport)
-        assertEquals("JFK", vm.arrAirport)
+        assertEquals("BA 12", vm.carrier)
+        assertEquals("LHR", vm.departFrom)
+        assertEquals("JFK", vm.arriveAt)
         assertEquals("t", vm.title)
         assertEquals("Terminal 5", vm.locationName)
         assertEquals("bob", vm.selectedPayerId)
         assertEquals("Bob", vm.selectedPayerNickname)
         assertEquals("avatar_03", vm.selectedPayerAvatarId)
+    }
+
+    @Test
+    fun `editing a train pre-loads its route fields`() = runTest {
+        days.setEvents("t1", date,
+            listOf(
+                Event(
+                    id = "e1", type = EventType.TRAIN, time = "08:10",
+                    departFrom = "Paris Gare de Lyon", arriveAt = "Lyon Part-Dieu", carrier = "TGV 6611",
+                    arrivalTime = "10:06", arrivesNextDay = true, booking = "QX7R2"
+                )
+            )
+        )
+
+        val vm = editViewModel("e1")
+        advanceUntilIdle()
+
+        assertEquals(EventType.TRAIN, vm.eventType)
+        assertEquals("Paris Gare de Lyon", vm.departFrom)
+        assertEquals("Lyon Part-Dieu", vm.arriveAt)
+        assertEquals("TGV 6611", vm.carrier)
+        assertEquals("10:06", vm.arrivalTime)
+        assertTrue(vm.arrivesNextDay)
+        assertEquals("QX7R2", vm.booking)
     }
 
     @Test

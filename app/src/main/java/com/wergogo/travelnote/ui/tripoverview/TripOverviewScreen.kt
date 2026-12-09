@@ -63,6 +63,7 @@ import com.wergogo.travelnote.util.DefaultImages
 import com.wergogo.travelnote.util.dayLabel
 import com.wergogo.travelnote.util.formatMoney
 import com.wergogo.travelnote.util.generateDateKeys
+import com.wergogo.travelnote.util.headline
 import com.wergogo.travelnote.util.tripDateRangeLabel
 
 @Composable
@@ -277,10 +278,7 @@ internal fun TripOverviewContent(
                                                     )
                                                     Spacer(Modifier.width(8.dp))
                                                     Text(
-                                                        text = if (event.type == EventType.FLIGHT)
-                                                            "${event.depAirport} \u2192 ${event.arrAirport}"
-                                                        else
-                                                            event.title,
+                                                        text = event.headline(),
                                                         style = MaterialTheme.typography.bodySmall,
                                                         maxLines = 1
                                                     )
@@ -336,15 +334,15 @@ private fun TripOverviewExpandedPreview() {
             daySummaries = mapOf(
                 "2026-07-01" to DaySummary(
                     events = listOf(
-                        com.wergogo.travelnote.data.model.Event(id = "e1", type = EventType.FLIGHT, time = "08:00", depAirport = "JFK", arrAirport = "CDG", flightNumber = "AF007", title = "", locationName = "", authorId = "u1", authorNickname = "Alice", authorAvatarId = "avatar_01", createdAt = 0L),
-                        com.wergogo.travelnote.data.model.Event(id = "e2", type = EventType.ACTIVITY, time = "18:00", title = "Check in hotel", locationName = "", depAirport = "", arrAirport = "", flightNumber = "", authorId = "u1", authorNickname = "Alice", authorAvatarId = "avatar_01", createdAt = 0L)
+                        com.wergogo.travelnote.data.model.Event(id = "e1", type = EventType.FLIGHT, time = "08:00", departFrom = "JFK", arriveAt = "CDG", carrier = "AF007", title = "", locationName = "", authorId = "u1", authorNickname = "Alice", authorAvatarId = "avatar_01", createdAt = 0L),
+                        com.wergogo.travelnote.data.model.Event(id = "e2", type = EventType.ACTIVITY, time = "18:00", title = "Check in hotel", locationName = "", departFrom = "", arriveAt = "", carrier = "", authorId = "u1", authorNickname = "Alice", authorAvatarId = "avatar_01", createdAt = 0L)
                     ),
                     totalExpense = 85.0
                 ),
                 "2026-07-02" to DaySummary(
                     events = listOf(
-                        com.wergogo.travelnote.data.model.Event(id = "e3", type = EventType.ACTIVITY, time = "10:00", title = "Louvre Museum", locationName = "", depAirport = "", arrAirport = "", flightNumber = "", authorId = "u2", authorNickname = "Bob", authorAvatarId = "avatar_03", createdAt = 0L),
-                        com.wergogo.travelnote.data.model.Event(id = "e4", type = EventType.ACTIVITY, time = "14:30", title = "Eiffel Tower", locationName = "", depAirport = "", arrAirport = "", flightNumber = "", authorId = "u1", authorNickname = "Alice", authorAvatarId = "avatar_01", createdAt = 0L)
+                        com.wergogo.travelnote.data.model.Event(id = "e3", type = EventType.ACTIVITY, time = "10:00", title = "Louvre Museum", locationName = "", departFrom = "", arriveAt = "", carrier = "", authorId = "u2", authorNickname = "Bob", authorAvatarId = "avatar_03", createdAt = 0L),
+                        com.wergogo.travelnote.data.model.Event(id = "e4", type = EventType.ACTIVITY, time = "14:30", title = "Eiffel Tower", locationName = "", departFrom = "", arriveAt = "", carrier = "", authorId = "u1", authorNickname = "Alice", authorAvatarId = "avatar_01", createdAt = 0L)
                     ),
                     totalExpense = 120.50
                 ),

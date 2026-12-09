@@ -2,6 +2,7 @@ package com.wergogo.travelnote.ui.tripoverview
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -30,11 +33,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -59,12 +68,16 @@ import com.wergogo.travelnote.ui.components.icon
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.ui.theme.Warning
 import com.wergogo.travelnote.util.DefaultImages
+import com.wergogo.travelnote.util.TripPhase
 import com.wergogo.travelnote.util.dayLabel
 import com.wergogo.travelnote.util.formatMoney
 import com.wergogo.travelnote.util.generateDateKeys
 import com.wergogo.travelnote.util.headline
 import com.wergogo.travelnote.util.tripDateRangeLabel
+import com.wergogo.travelnote.util.tripPhase
+import com.wergogo.travelnote.util.tripPhaseLabel
 import com.wergogo.travelnote.util.weekdayLabel
+import java.time.LocalDate
 
 @Composable
 fun TripOverviewScreen(
@@ -85,6 +98,7 @@ fun TripOverviewScreen(
     val daySummaries by vm.daySummaries.collectAsState()
     val tripMissing by vm.tripMissing.collectAsState()
     val currentUid = vm.currentUserId
+    val today = remember { LocalDate.now() }
 
     TripOverviewContent(
         trip = trip,
@@ -92,6 +106,7 @@ fun TripOverviewScreen(
         spent = spent,
         daySummaries = daySummaries,
         isOwner = currentUid == trip?.ownerId,
+        today = today,
         tripMissing = tripMissing,
         onDayClick = onDayClick,
         onEditTrip = onEditTrip,
@@ -102,9 +117,9 @@ fun TripOverviewScreen(
 }
 
 /**
- * A trip's page in design A: the trip's name as a headline, a spent card with the cover, and a
- * two-column grid of days showing each day's first plan. The join code lives on the People page.
- * [onMapClick], when set, adds a Map button under the days.
+ * A trip's page in design A, with its days as an agenda: one row per day with its plans and times,
+ * runs of empty days folded into one line, and today highlighted (the page opens at it). The join
+ * code lives on the People page. [onMapClick], when set, adds a Map button under the days.
  */
 @Composable
 internal fun TripOverviewContent(
@@ -113,6 +128,7 @@ internal fun TripOverviewContent(
     spent: Double,
     daySummaries: Map<String, DaySummary>,
     isOwner: Boolean,
+    today: LocalDate,
     tripMissing: Boolean = false,
     onDayClick: (dateKey: String) -> Unit,
     onEditTrip: () -> Unit,
@@ -151,32 +167,43 @@ internal fun TripOverviewContent(
                 message = "Loading trip...",
                 modifier = Modifier.padding(innerPadding).fillMaxSize()
             )
-            else -> LazyColumn(
-                modifier = Modifier.padding(innerPadding),
-                contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                item { TripHeadline(trip) }
-                item { SpentCard(trip = trip, spent = spent, members = members) }
-                items(generateDateKeys(trip.startDate, trip.endDate).chunked(2)) { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { dateKey ->
-                            DayTile(
-                                dateKey = dateKey,
-                                firstPlan = daySummaries[dateKey]?.events?.firstOrNull(),
-                                onClick = { onDayClick(dateKey) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                    }
+            else -> {
+                val phase = tripPhase(trip.startDate, trip.endDate, today)
+                val todayKey = if (phase is TripPhase.During) today.toString() else null
+                val agenda = remember(trip.startDate, trip.endDate, daySummaries, todayKey) {
+                    itinerary(
+                        generateDateKeys(trip.startDate, trip.endDate),
+                        daySummaries.mapValues { it.value.events },
+                        todayKey
+                    )
                 }
-                if (onMapClick != null) {
-                    item {
-                        Button(onClick = onMapClick) {
-                            Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Map")
+                val listState = rememberLazyListState()
+                LaunchedEffect(trip.id, todayKey) {
+                    // Open at today. The two items above the agenda are the headline and the spent card.
+                    val todayRow = agenda.indexOfFirst { it is ItineraryItem.Day && it.isToday }
+                    if (todayRow >= 2) listState.scrollToItem(todayRow + 1)
+                }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.padding(innerPadding),
+                    contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item { TripHeadline(trip, phase) }
+                    item { SpentCard(trip = trip, spent = spent, members = members) }
+                    items(agenda) { entry ->
+                        when (entry) {
+                            is ItineraryItem.Day -> AgendaDay(entry, onClick = { onDayClick(entry.dateKey) })
+                            is ItineraryItem.EmptyRun -> EmptyDays(entry, onClick = { onDayClick(entry.firstDateKey) })
+                        }
+                    }
+                    if (onMapClick != null) {
+                        item {
+                            Button(onClick = onMapClick) {
+                                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Map")
+                            }
                         }
                     }
                 }
@@ -186,7 +213,7 @@ internal fun TripOverviewContent(
 }
 
 @Composable
-private fun TripHeadline(trip: Trip) {
+private fun TripHeadline(trip: Trip, phase: TripPhase?) {
     Column(Modifier.padding(bottom = 4.dp)) {
         Text(trip.name, style = MaterialTheme.typography.displaySmall)
         val dates = tripDateRangeLabel(trip.startDate, trip.endDate)
@@ -195,6 +222,20 @@ private fun TripHeadline(trip: Trip) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (phase != null) {
+            val (container, content) = when (phase) {
+                is TripPhase.During -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
+                is TripPhase.Before -> MaterialTheme.colorScheme.secondary to MaterialTheme.colorScheme.onSecondary
+                is TripPhase.After -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            Surface(color = container, contentColor = content, shape = CircleShape, modifier = Modifier.padding(top = 8.dp)) {
+                Text(
+                    tripPhaseLabel(phase),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
     }
 }
 
@@ -270,55 +311,95 @@ private fun SpentCard(trip: Trip, spent: Double, members: List<Member>) {
     }
 }
 
-/** One day in the grid: "TUE", a big "07/28", and its first plan, or "Nothing yet". */
+private const val PLANS_SHOWN = 4
+
+/** A day's row: "TUE 06/16" beside its plans with their times. Today's row is teal, with a label. */
 @Composable
-private fun DayTile(dateKey: String, firstPlan: Event?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun AgendaDay(day: ItineraryItem.Day, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val content = if (day.isToday) colors.onPrimary else colors.onSurface
+    val muted = if (day.isToday) colors.onPrimary.copy(alpha = 0.8f) else colors.onSurfaceVariant
     Surface(
         onClick = onClick,
-        color = MaterialTheme.colorScheme.surface,
+        color = if (day.isToday) colors.primary else colors.surface,
+        contentColor = content,
         shape = MaterialTheme.shapes.medium,
-        modifier = modifier
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Text(
-                weekdayLabel(dateKey).uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                letterSpacing = 1.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                dayLabel(dateKey),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.height(6.dp))
-            if (firstPlan == null) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(Modifier.width(60.dp)) {
                 Text(
-                    "Nothing yet",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    weekdayLabel(day.dateKey).uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 1.sp,
+                    color = muted
                 )
-            } else {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        firstPlan.type.icon,
-                        contentDescription = null,
-                        tint = firstPlan.type.color,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        firstPlan.headline(),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Text(
+                    dayLabel(day.dateKey),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Black,
+                    color = if (day.isToday) content else colors.primary
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (day.isToday) {
+                    Surface(color = colors.onPrimary, contentColor = colors.primary, shape = CircleShape) {
+                        Text("Today", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp))
+                    }
+                }
+                if (day.plans.isEmpty()) {
+                    Text("Nothing planned yet", style = MaterialTheme.typography.bodyMedium, color = muted)
+                }
+                day.plans.take(PLANS_SHOWN).forEach { plan ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(plan.time, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.width(38.dp))
+                        Icon(
+                            plan.type.icon,
+                            contentDescription = null,
+                            tint = if (day.isToday) content else plan.type.color,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(plan.headline(), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (day.plans.size > PLANS_SHOWN) {
+                    Text("+${day.plans.size - PLANS_SHOWN} more", style = MaterialTheme.typography.bodySmall, color = muted)
                 }
             }
         }
+    }
+}
+
+/** "06/17 – 06/19 · 3 days, nothing planned", in a dashed outline; opens the first of those days. */
+@Composable
+private fun EmptyDays(run: ItineraryItem.EmptyRun, onClick: () -> Unit) {
+    val outline = MaterialTheme.colorScheme.outline
+    val text = if (run.days == 1) {
+        "${dayLabel(run.firstDateKey)} · nothing planned"
+    } else {
+        "${dayLabel(run.firstDateKey)} – ${dayLabel(run.lastDateKey)} · ${run.days} days, nothing planned"
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick)
+            .drawBehind {
+                drawRoundRect(
+                    color = outline,
+                    cornerRadius = CornerRadius(20.dp.toPx()),
+                    style = Stroke(
+                        width = 1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
+                    )
+                )
+            }
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -328,39 +409,48 @@ private val previewMembers = listOf(
     Member(userId = "user3", nickname = "Charlie", avatarId = "avatar_05", role = "member")
 )
 
+private val cancun = Trip(
+    id = "trip1",
+    name = "Cancún",
+    destination = "Cancún, Mexico",
+    startDate = "2026-06-16",
+    endDate = "2026-06-27",
+    totalBudget = 2500.0,
+    currency = "USD",
+    visibility = TripVisibility.OPEN,
+    joinCode = "CUN123",
+    coverId = "cover_beach",
+    ownerId = "user1",
+    memberIds = listOf("user1", "user2", "user3")
+)
+
+private val cancunPlans = mapOf(
+    "2026-06-16" to DaySummary(events = listOf(Event(id = "e1", time = "15:00", title = "Hotel check-in"))),
+    "2026-06-20" to DaySummary(
+        events = listOf(
+            Event(id = "e2", time = "09:30", title = "Snorkel, Isla Mujeres"),
+            Event(id = "e3", time = "19:00", title = "Dinner downtown")
+        )
+    ),
+    "2026-06-23" to DaySummary(
+        events = listOf(
+            Event(id = "e4", type = EventType.BUS, time = "11:00", departFrom = "Cancún", arriveAt = "Tulum"),
+            Event(id = "e5", time = "15:00", title = "Tulum ruins")
+        )
+    )
+)
+
 @Preview(showBackground = true)
 @Composable
 private fun TripOverviewPreview() {
     TravelnoteTheme {
         TripOverviewContent(
-            trip = Trip(
-                id = "trip1",
-                name = "Summer in Paris",
-                destination = "Paris, France",
-                startDate = "2026-07-28",
-                endDate = "2026-07-31",
-                totalBudget = 2400.0,
-                currency = "EUR",
-                visibility = TripVisibility.OPEN,
-                joinCode = "PAR123",
-                coverId = "cover_city",
-                ownerId = "user1",
-                memberIds = listOf("user1", "user2", "user3")
-            ),
+            trip = cancun,
             members = previewMembers,
-            spent = 1140.0,
-            daySummaries = mapOf(
-                "2026-07-28" to DaySummary(
-                    events = listOf(Event(id = "e1", type = EventType.FLIGHT, time = "08:00", departFrom = "JFK", arriveAt = "CDG"))
-                ),
-                "2026-07-29" to DaySummary(
-                    events = listOf(Event(id = "e2", type = EventType.TRAIN, time = "08:10", departFrom = "Paris", arriveAt = "Lyon"))
-                ),
-                "2026-07-30" to DaySummary(
-                    events = listOf(Event(id = "e3", type = EventType.ACTIVITY, time = "10:00", title = "Louvre"))
-                )
-            ),
+            spent = 885.0,
+            daySummaries = cancunPlans,
             isOwner = true,
+            today = LocalDate.of(2026, 6, 20),
             onDayClick = {},
             onEditTrip = {},
             onMembersClick = {},
@@ -372,27 +462,34 @@ private fun TripOverviewPreview() {
 
 @Preview(showBackground = true)
 @Composable
+private fun TripOverviewUpcomingPreview() {
+    TravelnoteTheme {
+        TripOverviewContent(
+            trip = cancun,
+            members = previewMembers,
+            spent = 0.0,
+            daySummaries = emptyMap(),
+            isOwner = false,
+            today = LocalDate.of(2026, 6, 9),
+            onDayClick = {},
+            onEditTrip = {},
+            onMembersClick = {},
+            onBack = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
 private fun TripOverviewOverBudgetPreview() {
     TravelnoteTheme {
         TripOverviewContent(
-            trip = Trip(
-                id = "trip2",
-                name = "Tokyo Adventure",
-                destination = "",
-                startDate = "2026-08-15",
-                endDate = "2026-08-17",
-                totalBudget = 5000.0,
-                currency = "USD",
-                visibility = TripVisibility.LOCKED,
-                joinCode = "TKY456",
-                coverId = "cover_mountains",
-                ownerId = "other_user",
-                memberIds = listOf("other_user", "user1")
-            ),
+            trip = cancun.copy(name = "Tokyo Adventure", destination = "", startDate = "2026-08-15", endDate = "2026-08-17", totalBudget = 5000.0),
             members = previewMembers.take(2),
             spent = 5200.0,
             daySummaries = emptyMap(),
             isOwner = false,
+            today = LocalDate.of(2026, 9, 1),
             onDayClick = {},
             onEditTrip = {},
             onMembersClick = {},

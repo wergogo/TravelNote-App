@@ -4,10 +4,12 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val DAY_LABEL = DateTimeFormatter.ofPattern("MM/dd")
-private val SHORT_DATE = DateTimeFormatter.ofPattern("MMM d")
+// English month names, like the rest of the app, whatever the device language.
+private val SHORT_DATE = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
 
 /** A trip day for display: "2026-07-28" → "07/28". Unreadable keys are shown as stored. */
 fun dayLabel(dateKey: String): String = try {
@@ -56,4 +58,35 @@ fun tripDatesError(startDate: String, endDate: String): String? {
     } catch (_: DateTimeParseException) {
         "Invalid date format"
     }
+}
+
+/** Where today falls against a trip's dates. */
+sealed interface TripPhase {
+    data class Before(val daysToGo: Int) : TripPhase
+    data class During(val day: Int, val totalDays: Int) : TripPhase
+    data class After(val endDate: LocalDate) : TripPhase
+}
+
+/** The trip's phase on [today]; null if a date is unreadable or the range is reversed. */
+fun tripPhase(startDate: String, endDate: String, today: LocalDate): TripPhase? = try {
+    val start = LocalDate.parse(startDate)
+    val end = LocalDate.parse(endDate)
+    when {
+        end.isBefore(start) -> null
+        today.isBefore(start) -> TripPhase.Before(ChronoUnit.DAYS.between(today, start).toInt())
+        today.isAfter(end) -> TripPhase.After(end)
+        else -> TripPhase.During(
+            day = ChronoUnit.DAYS.between(start, today).toInt() + 1,
+            totalDays = ChronoUnit.DAYS.between(start, end).toInt() + 1
+        )
+    }
+} catch (_: DateTimeParseException) {
+    null
+}
+
+/** "Starts in 7 days", "Starts tomorrow", "Day 5 of 12", "Ended Jun 27". */
+fun tripPhaseLabel(phase: TripPhase): String = when (phase) {
+    is TripPhase.Before -> if (phase.daysToGo == 1) "Starts tomorrow" else "Starts in ${phase.daysToGo} days"
+    is TripPhase.During -> "Day ${phase.day} of ${phase.totalDays}"
+    is TripPhase.After -> "Ended ${phase.endDate.format(SHORT_DATE)}"
 }

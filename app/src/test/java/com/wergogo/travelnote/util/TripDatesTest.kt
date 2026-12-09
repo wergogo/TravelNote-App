@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
 import java.util.Locale
 
 class DateLabelsTest {
@@ -42,6 +43,43 @@ class DateLabelsTest {
     @Test
     fun `an unreadable day has no weekday`() {
         assertEquals("", weekdayLabel("someday"))
+    }
+}
+
+class TripPhaseTest {
+    @get:Rule val localeRule = DefaultLocaleRule()   // Locale.US
+
+    private val start = "2026-06-16"
+    private val end = "2026-06-27"
+
+    @Test
+    fun `before the trip it counts the days to go`() {
+        assertEquals(TripPhase.Before(7), tripPhase(start, end, LocalDate.of(2026, 6, 9)))
+        assertEquals("Starts in 7 days", tripPhaseLabel(TripPhase.Before(7)))
+        assertEquals("Starts tomorrow", tripPhaseLabel(TripPhase.Before(1)))
+    }
+
+    @Test
+    fun `during the trip it numbers the day`() {
+        assertEquals(TripPhase.During(1, 12), tripPhase(start, end, LocalDate.of(2026, 6, 16)))
+        assertEquals(TripPhase.During(5, 12), tripPhase(start, end, LocalDate.of(2026, 6, 20)))
+        assertEquals(TripPhase.During(12, 12), tripPhase(start, end, LocalDate.of(2026, 6, 27)))
+        assertEquals("Day 5 of 12", tripPhaseLabel(TripPhase.During(5, 12)))
+    }
+
+    @Test
+    fun `after the trip it gives the end date, in English whatever the device language`() {
+        Locale.setDefault(Locale.GERMANY)   // restored by localeRule
+        val phase = tripPhase(start, end, LocalDate.of(2026, 7, 1))
+
+        assertEquals(TripPhase.After(LocalDate.of(2026, 6, 27)), phase)
+        assertEquals("Ended Jun 27", tripPhaseLabel(phase!!))
+    }
+
+    @Test
+    fun `unreadable or reversed dates have no phase`() {
+        assertNull(tripPhase("?", end, LocalDate.of(2026, 6, 20)))
+        assertNull(tripPhase(end, start, LocalDate.of(2026, 6, 20)))
     }
 }
 

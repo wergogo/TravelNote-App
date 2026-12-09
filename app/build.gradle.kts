@@ -8,11 +8,11 @@ plugins {
 }
 
 // Geoapify key for place names (free plan, no card). It lives in local.properties, which git
-// ignores, as geoapify.apiKey=... Without it the place picker still offers GPS and the map.
+// ignores, as geoapify.api.key=... Without it the place picker still offers GPS and the map.
 val geoapifyApiKey: String = rootProject.file("local.properties")
     .takeIf { it.exists() }
     ?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
-    ?.getProperty("geoapify.apiKey")
+    ?.getProperty("geoapify.api.key")
     .orEmpty()
 
 android {

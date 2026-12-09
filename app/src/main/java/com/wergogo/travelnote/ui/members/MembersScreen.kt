@@ -29,6 +29,7 @@ import com.wergogo.travelnote.ui.theme.Success
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import kotlinx.coroutines.launch
 import com.wergogo.travelnote.util.DefaultImages
+import com.wergogo.travelnote.util.formatMoney
 
 @Composable
 fun MembersScreen(
@@ -179,7 +180,7 @@ internal fun MembersContent(
                     val spent = memberSpending[member.userId] ?: 0.0
                     if (spent > 0) {
                         Text(
-                            text = "%.2f %s".format(spent, currency),
+                            text = formatMoney(currency, spent),
                             style = MaterialTheme.typography.bodyMedium,
                             color = Success
                         )

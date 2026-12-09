@@ -61,6 +61,7 @@ import com.wergogo.travelnote.ui.theme.Success
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.DefaultImages
 import com.wergogo.travelnote.util.dayLabel
+import com.wergogo.travelnote.util.formatMoney
 import com.wergogo.travelnote.util.generateDateKeys
 import com.wergogo.travelnote.util.tripDateRangeLabel
 
@@ -289,7 +290,7 @@ internal fun TripOverviewContent(
                                             if (s.totalExpense > 0) {
                                                 Spacer(Modifier.height(2.dp))
                                                 Text(
-                                                    text = "${trip.currency} ${"%.2f".format(s.totalExpense)} spent",
+                                                    text = "${formatMoney(trip.currency, s.totalExpense)} spent",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Medium,
                                                     color = Success

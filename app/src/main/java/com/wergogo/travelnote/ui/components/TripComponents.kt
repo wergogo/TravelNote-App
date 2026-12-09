@@ -201,7 +201,7 @@ fun BudgetBar(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "${formatMoney(currency, spent)} spent / ${"%.2f".format(total)} total",
+                text = "${formatMoney(currency, spent)} spent / ${formatMoney(currency, total)} total",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

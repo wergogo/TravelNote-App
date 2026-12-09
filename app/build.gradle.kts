@@ -1,9 +1,19 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.roborazzi)
     id("com.google.gms.google-services")
 }
+
+// Geoapify key for place names (free plan, no card). It lives in local.properties, which git
+// ignores, as geoapify.apiKey=... Without it the place picker still offers GPS and the map.
+val geoapifyApiKey: String = rootProject.file("local.properties")
+    .takeIf { it.exists() }
+    ?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
+    ?.getProperty("geoapify.apiKey")
+    .orEmpty()
 
 android {
     namespace = "com.wergogo.travelnote"
@@ -19,6 +29,7 @@ android {
         versionName = "1.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "GEOAPIFY_API_KEY", "\"$geoapifyApiKey\"")
     }
 
     buildTypes {
@@ -52,6 +63,7 @@ android {
 // Renders every @Preview to a PNG during unit tests (./gradlew :app:recordRoborazziDebug), so
 // screen changes can be checked without a phone or a sign-in. Output: app/build/outputs/roborazzi.
 roborazzi {
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
     generateComposePreviewRobolectricTests {
         enable = true
         packages = listOf("com.wergogo.travelnote")
@@ -100,6 +112,8 @@ dependencies {
 
     // Test
     testImplementation(libs.kotlinx.coroutines.test)
+    // Android's org.json is a stub in plain JVM tests; this is the real implementation
+    testImplementation(libs.org.json)
 
     // Screenshot tests: Roborazzi on Robolectric, one generated test per @Preview
     testImplementation(platform(libs.androidx.compose.bom))

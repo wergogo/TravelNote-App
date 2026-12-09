@@ -1,0 +1,248 @@
+package com.wergogo.travelnote.ui.places
+
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.wergogo.travelnote.TravelNoteApplication
+import com.wergogo.travelnote.data.model.Place
+import com.wergogo.travelnote.ui.theme.TravelnoteTheme
+import com.wergogo.travelnote.util.LocationHelper
+import com.wergogo.travelnote.util.LocationHelper.LOCATION_PERMISSIONS
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+/**
+ * "Where was this?": places near the phone and the street address, a search, and the phone's own
+ * position. Asks for location permission when opened; search still works without it.
+ */
+@Composable
+fun PlacePickerDialog(onPick: (Place) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val app = context.applicationContext as TravelNoteApplication
+    val vm: PlacePickerViewModel = viewModel(key = "place-picker") { PlacePickerViewModel(app.container.placeSearch) }
+    val scope = rememberCoroutineScope()
+
+    // Android 12+ ignores a request for precise location alone, so ask for approximate and precise
+    // together; either grant is enough.
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants.values.any { it }) {
+            scope.launch { locate(context, vm) }
+        } else {
+            vm.onPositionUnavailable("Location is off for TravelNote, so places near you can't be shown.")
+        }
+    }
+    LaunchedEffect(Unit) {
+        val granted = LOCATION_PERMISSIONS.any {
+            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+        }
+        if (granted) locate(context, vm) else permissionLauncher.launch(LOCATION_PERMISSIONS)
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        PlacePickerContent(
+            query = vm.query,
+            onQueryChange = vm::onQueryChange,
+            canSearch = vm.canSearch,
+            places = if (vm.query.isBlank()) vm.nearby else vm.results,
+            showingNearby = vm.query.isBlank(),
+            isLoading = vm.isLoading,
+            message = vm.message,
+            positionPlace = vm.positionPlace(),
+            onPick = onPick,
+            onDismiss = onDismiss
+        )
+    }
+}
+
+private suspend fun locate(context: Context, vm: PlacePickerViewModel) {
+    val here = LocationHelper.getCurrentLocation(context)
+    if (here != null) vm.onPosition(here.first, here.second)
+    else vm.onPositionUnavailable("Couldn't find your position right now.")
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PlacePickerContent(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    canSearch: Boolean,
+    places: List<Place>,
+    showingNearby: Boolean,
+    isLoading: Boolean,
+    message: String?,
+    positionPlace: Place?,
+    onPick: (Place) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Where was this?") },
+                navigationIcon = {
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier.padding(innerPadding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (canSearch) {
+                item {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        placeholder = { Text("Search places or addresses") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    )
+                }
+            }
+            if (message != null) {
+                item {
+                    Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+            if (showingNearby && positionPlace != null) {
+                item {
+                    PlaceRow(Icons.Default.MyLocation, "My position", positionPlace.name) { onPick(positionPlace) }
+                }
+            }
+            if (canSearch) {
+                item {
+                    Text(
+                        if (showingNearby) "Near you" else "Results",
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+                if (isLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
+                items(places) { place ->
+                    val detail = listOf(place.kind, distanceLabel(place.distanceMeters), place.address)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · ")
+                    PlaceRow(Icons.Default.Place, place.name, detail) { onPick(place) }
+                }
+                item { Attribution(Modifier.padding(top = 16.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceRow(icon: ImageVector, title: String, detail: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (detail.isNotBlank()) {
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** The free Geoapify plan asks for a link to Geoapify near its data; OpenStreetMap is the source. */
+@Composable
+private fun Attribution(modifier: Modifier = Modifier) {
+    val link = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
+    Text(
+        buildAnnotatedString {
+            withLink(LinkAnnotation.Url("https://www.openstreetmap.org/copyright", link)) {
+                append("© OpenStreetMap contributors")
+            }
+            append(" · ")
+            withLink(LinkAnnotation.Url("https://www.geoapify.com/", link)) { append("Powered by Geoapify") }
+        },
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+    )
+}
+
+/** "40 m", "1.2 km". */
+internal fun distanceLabel(meters: Double?): String = when {
+    meters == null -> ""
+    meters < 1000 -> "${meters.roundToInt()} m"
+    else -> String.format(java.util.Locale.US, "%.1f km", meters / 1000)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PlacePickerPreview() {
+    TravelnoteTheme {
+        PlacePickerContent(
+            query = "",
+            onQueryChange = {},
+            canSearch = true,
+            places = listOf(
+                Place("5 Rue Soufflot", "75005 Paris, France", 48.8462, 2.3464, kind = "Address", distanceMeters = 15.0),
+                Place("Le Comptoir du Panthéon", "5 Rue Soufflot, Paris", 48.8463, 2.3447, kind = "Restaurant", distanceMeters = 40.0),
+                Place("Panthéon", "Place du Panthéon, Paris", 48.8462, 2.3460, kind = "Sights", distanceMeters = 120.0)
+            ),
+            showingNearby = true,
+            isLoading = false,
+            message = null,
+            positionPlace = Place("48.8462, 2.3464", "", 48.8462, 2.3464),
+            onPick = {},
+            onDismiss = {}
+        )
+    }
+}

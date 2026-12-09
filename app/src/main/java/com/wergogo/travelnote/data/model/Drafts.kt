@@ -24,6 +24,9 @@ data class EventDraft(
     val booking: String = "",
     val title: String = "",
     val locationName: String = "",
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val placeAddress: String = "",
     val eventId: String? = null, // null = add, non-null = edit existing
     // Optional payer override (null = use current user)
     val authorId: String? = null,
@@ -38,6 +41,7 @@ data class ExpenseDraft(
     val lat: Double? = null,
     val lng: Double? = null,
     val placeLabel: String = "",
+    val placeAddress: String = "",
     val expenseId: String? = null, // null = add, non-null = edit existing
     // Optional payer override (null = use current user)
     val authorId: String? = null,

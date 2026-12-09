@@ -73,7 +73,10 @@ data class Event(
     val booking: String = "",          // booking code or seat, optional
     // Activity fields (a route also stores a readable title, which 1.0.2 shows)
     val title: String = "",
-    val locationName: String = "",
+    val locationName: String = "",     // place name, or text typed by hand
+    val lat: Double? = null,           // set when the place was picked
+    val lng: Double? = null,
+    val placeAddress: String = "",
     // Author snapshot
     val authorId: String = "",
     val authorNickname: String = "",
@@ -88,7 +91,8 @@ data class Expense(
     val description: String = "",
     val lat: Double? = null,
     val lng: Double? = null,
-    val placeLabel: String = "",
+    val placeLabel: String = "",       // place name (older entries: "48.8462, 2.3464")
+    val placeAddress: String = "",
     val authorId: String = "",
     val authorNickname: String = "",
     val authorAvatarId: String = "",

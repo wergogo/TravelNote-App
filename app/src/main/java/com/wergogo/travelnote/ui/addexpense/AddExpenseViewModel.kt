@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.wergogo.travelnote.data.model.ExpenseCategory
 import com.wergogo.travelnote.data.model.ExpenseDraft
 import com.wergogo.travelnote.data.model.Member
+import com.wergogo.travelnote.data.model.Place
 import com.wergogo.travelnote.data.repository.AuthRepository
 import com.wergogo.travelnote.data.repository.DayRepository
 import com.wergogo.travelnote.data.repository.TripRepository
@@ -34,6 +35,7 @@ class AddExpenseViewModel(
     var lat by mutableStateOf<Double?>(null)
     var lng by mutableStateOf<Double?>(null)
     var placeLabel by mutableStateOf("")
+    var placeAddress by mutableStateOf("")
     var isLoading by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
 
@@ -72,6 +74,7 @@ class AddExpenseViewModel(
                         lat = exp.lat
                         lng = exp.lng
                         placeLabel = exp.placeLabel
+                        placeAddress = exp.placeAddress
                         // Restore the original payer
                         selectedPayerId = exp.authorId
                         selectedPayerNickname = exp.authorNickname
@@ -87,16 +90,19 @@ class AddExpenseViewModel(
         selectedPayerAvatarId = member.avatarId
     }
 
-    suspend fun fetchLocation(context: android.content.Context) {
-        errorMessage = null
-        val loc = com.wergogo.travelnote.util.LocationHelper.getCurrentLocation(context)
-        if (loc != null) {
-            lat = loc.first
-            lng = loc.second
-            placeLabel = "%.4f, %.4f".format(loc.first, loc.second)
-        } else {
-            errorMessage = "Could not get location. On emulator, set a location via Extended Controls."
-        }
+    /** Tags the expense with a place from the picker. */
+    fun usePlace(place: Place) {
+        lat = place.lat
+        lng = place.lng
+        placeLabel = place.name
+        placeAddress = place.address
+    }
+
+    fun clearPlace() {
+        lat = null
+        lng = null
+        placeLabel = ""
+        placeAddress = ""
     }
 
     suspend fun save(): Boolean {
@@ -115,6 +121,7 @@ class AddExpenseViewModel(
                 lat = lat,
                 lng = lng,
                 placeLabel = placeLabel,
+                placeAddress = placeAddress,
                 expenseId = editExpenseId,
                 authorId = if (!isSelf) selectedPayerId else null,
                 authorNickname = if (!isSelf) selectedPayerNickname else null,

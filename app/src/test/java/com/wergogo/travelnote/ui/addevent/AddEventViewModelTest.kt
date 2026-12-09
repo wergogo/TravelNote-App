@@ -8,6 +8,7 @@ import com.wergogo.travelnote.data.model.Event
 import com.wergogo.travelnote.data.model.EventDraft
 import com.wergogo.travelnote.data.model.EventType
 import com.wergogo.travelnote.data.model.Member
+import com.wergogo.travelnote.data.model.Place
 import com.wergogo.travelnote.repository.FakeAuthRepository
 import com.wergogo.travelnote.repository.FakeDayRepository
 import com.wergogo.travelnote.repository.FakeTripRepository
@@ -261,6 +262,64 @@ class AddEventViewModelTest {
         vm.arrivalTime = "9:05"
         assertTrue(vm.save())
         assertEquals("09:05", days.lastEventDraft!!.arrivalTime)
+    }
+
+    // ---- places ----
+
+    @Test
+    fun `a chosen place fills an activity's location, address and position`() = runTest {
+        val vm = addViewModel().apply { fillValidActivity() }
+
+        vm.usePlace(Place(name = "Colosseo", address = "Piazza del Colosseo, Roma", lat = 41.89, lng = 12.49))
+        assertTrue(vm.save())
+
+        val draft = days.lastEventDraft!!
+        assertEquals("Colosseo", draft.locationName)
+        assertEquals("Piazza del Colosseo, Roma", draft.placeAddress)
+        assertEquals(41.89, draft.lat!!, 0.0)
+        assertEquals(12.49, draft.lng!!, 0.0)
+    }
+
+    @Test
+    fun `typing a different location drops the chosen place's position`() = runTest {
+        val vm = addViewModel().apply { fillValidActivity() }
+        vm.usePlace(Place(name = "Colosseo", address = "Roma", lat = 41.89, lng = 12.49))
+
+        vm.onLocationNameChange("Colosseum, upper level")
+        assertTrue(vm.save())
+
+        val draft = days.lastEventDraft!!
+        assertEquals("Colosseum, upper level", draft.locationName)
+        assertNull(draft.lat)
+        assertNull(draft.lng)
+        assertEquals("", draft.placeAddress)
+    }
+
+    @Test
+    fun `a route doesn't keep an activity's place`() = runTest {
+        val vm = addViewModel().apply { fillValidActivity() }
+        vm.usePlace(Place(name = "Colosseo", address = "Roma", lat = 41.89, lng = 12.49))
+
+        vm.fillValidTrain()
+        assertTrue(vm.save())
+
+        assertNull(days.lastEventDraft!!.lat)
+        assertEquals("", days.lastEventDraft!!.placeAddress)
+    }
+
+    @Test
+    fun `editing an activity pre-loads its place`() = runTest {
+        days.setEvents("t1", date,
+            listOf(Event(id = "e1", title = "Colosseum", time = "10:00",
+                locationName = "Colosseo", lat = 41.89, lng = 12.49, placeAddress = "Roma"))
+        )
+
+        val vm = editViewModel("e1")
+        advanceUntilIdle()
+
+        assertEquals("Colosseo", vm.locationName)
+        assertEquals(41.89, vm.lat!!, 0.0)
+        assertEquals("Roma", vm.placeAddress)
     }
 
     @Test

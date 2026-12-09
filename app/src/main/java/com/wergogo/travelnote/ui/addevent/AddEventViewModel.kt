@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.wergogo.travelnote.data.model.EventDraft
 import com.wergogo.travelnote.data.model.EventType
 import com.wergogo.travelnote.data.model.Member
+import com.wergogo.travelnote.data.model.Place
 import com.wergogo.travelnote.data.repository.AuthRepository
 import com.wergogo.travelnote.data.repository.DayRepository
 import com.wergogo.travelnote.data.repository.TripRepository
@@ -44,7 +45,13 @@ class AddEventViewModel(
     var booking by mutableStateOf("")      // booking code or seat, optional
     // Activity fields
     var title by mutableStateOf("")
-    var locationName by mutableStateOf("")
+    var locationName by mutableStateOf("")   // the form edits it through onLocationNameChange
+    var lat by mutableStateOf<Double?>(null)   // set when a place was picked
+        private set
+    var lng by mutableStateOf<Double?>(null)
+        private set
+    var placeAddress by mutableStateOf("")
+        private set
     var isLoading by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
 
@@ -90,6 +97,9 @@ class AddEventViewModel(
                         booking = ev.booking
                         title = ev.title
                         locationName = ev.locationName
+                        lat = ev.lat
+                        lng = ev.lng
+                        placeAddress = ev.placeAddress
                         // Restore the original payer
                         selectedPayerId = ev.authorId
                         selectedPayerNickname = ev.authorNickname
@@ -97,6 +107,22 @@ class AddEventViewModel(
                     }
             }
         }
+    }
+
+    /** Pins the activity to a place from the picker. */
+    fun usePlace(place: Place) {
+        locationName = place.name
+        lat = place.lat
+        lng = place.lng
+        placeAddress = place.address
+    }
+
+    /** Typed text describes the place in words only, so a picked position no longer applies. */
+    fun onLocationNameChange(text: String) {
+        locationName = text
+        lat = null
+        lng = null
+        placeAddress = ""
     }
 
     fun selectPayer(member: Member) {
@@ -150,6 +176,9 @@ class AddEventViewModel(
             // 1.0.2 shows a type it doesn't know as an activity with this title.
             title = if (route) "${eventType.label} · $from → $to" else title.trim(),
             locationName = locationName.trim(),
+            lat = if (route) null else lat,
+            lng = if (route) null else lng,
+            placeAddress = if (route) "" else placeAddress,
             eventId = editEventId,
             authorId = if (!isSelf) selectedPayerId else null,
             authorNickname = if (!isSelf) selectedPayerNickname else null,

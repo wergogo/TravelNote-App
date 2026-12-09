@@ -8,6 +8,7 @@ import com.wergogo.travelnote.data.model.Expense
 import com.wergogo.travelnote.data.model.ExpenseCategory
 import com.wergogo.travelnote.data.model.ExpenseDraft
 import com.wergogo.travelnote.data.model.Member
+import com.wergogo.travelnote.data.model.Place
 import com.wergogo.travelnote.repository.FakeAuthRepository
 import com.wergogo.travelnote.repository.FakeDayRepository
 import com.wergogo.travelnote.repository.FakeTripRepository
@@ -24,7 +25,6 @@ import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
 
-// AddExpenseViewModel.fetchLocation needs an Android Context and is not covered here.
 class AddExpenseViewModelTest {
     @get:Rule val mainRule = MainDispatcherRule()
     @get:Rule val localeRule = DefaultLocaleRule(Locale.US)
@@ -115,6 +115,35 @@ class AddExpenseViewModelTest {
 
         val draft = days.lastExpenseDraft!!
         assertEquals(ExpenseCategory.OTHER, draft.category)
+        assertNull(draft.lat)
+        assertNull(draft.lng)
+    }
+
+    @Test
+    fun `a chosen place fills the name, address and position`() = runTest {
+        val vm = addViewModel().apply { amount = "38" }
+
+        vm.usePlace(Place(name = "Les Halles", address = "102 Cours Lafayette, Lyon", lat = 45.76, lng = 4.85))
+        assertTrue(vm.save())
+
+        val draft = days.lastExpenseDraft!!
+        assertEquals("Les Halles", draft.placeLabel)
+        assertEquals("102 Cours Lafayette, Lyon", draft.placeAddress)
+        assertEquals(45.76, draft.lat!!, 0.0)
+        assertEquals(4.85, draft.lng!!, 0.0)
+    }
+
+    @Test
+    fun `removing the place clears all of it`() = runTest {
+        val vm = addViewModel().apply { amount = "38" }
+        vm.usePlace(Place(name = "Les Halles", address = "Lyon", lat = 45.76, lng = 4.85))
+
+        vm.clearPlace()
+        assertTrue(vm.save())
+
+        val draft = days.lastExpenseDraft!!
+        assertEquals("", draft.placeLabel)
+        assertEquals("", draft.placeAddress)
         assertNull(draft.lat)
         assertNull(draft.lng)
     }

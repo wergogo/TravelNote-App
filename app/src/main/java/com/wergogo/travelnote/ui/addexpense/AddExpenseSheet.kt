@@ -1,8 +1,5 @@
 package com.wergogo.travelnote.ui.addexpense
 
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,15 +8,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.wergogo.travelnote.util.LocationHelper.LOCATION_PERMISSIONS
 import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.data.model.ExpenseCategory
 import com.wergogo.travelnote.data.model.Member
@@ -28,6 +24,7 @@ import com.wergogo.travelnote.ui.components.OptionGrid
 import com.wergogo.travelnote.ui.components.PayerSelector
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.expenseCategoryOptions
+import com.wergogo.travelnote.ui.places.PlacePickerDialog
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import kotlinx.coroutines.launch
 
@@ -40,7 +37,6 @@ fun AddExpenseSheet(
     onBack: () -> Unit
 ) {
     val app = LocalContext.current.applicationContext as TravelNoteApplication
-    val context = LocalContext.current
     val vm: AddExpenseViewModel = viewModel(key = "$tripId/$dateKey/${expenseId ?: "new"}") {
         AddExpenseViewModel(
             app.container.dayRepository,
@@ -52,16 +48,12 @@ fun AddExpenseSheet(
     val coroutineScope = rememberCoroutineScope()
     val members by vm.members.collectAsState()
 
-    // Android 12+ ignores a request for precise location alone, so ask for approximate and precise
-    // together; either grant is enough to tag the expense.
-    val locationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        if (grants.values.any { it }) {
-            coroutineScope.launch { vm.fetchLocation(context) }
-        } else {
-            vm.errorMessage = "Location permission denied. You can allow it in the app's settings."
-        }
+    var choosingPlace by rememberSaveable { mutableStateOf(false) }
+    if (choosingPlace) {
+        PlacePickerDialog(
+            onPick = { vm.usePlace(it); choosingPlace = false },
+            onDismiss = { choosingPlace = false }
+        )
     }
 
     AddExpenseContent(
@@ -73,22 +65,15 @@ fun AddExpenseSheet(
         description = vm.description,
         onDescriptionChange = { vm.description = it },
         placeLabel = vm.placeLabel,
+        placeAddress = vm.placeAddress,
         members = members,
         selectedPayerId = vm.selectedPayerId,
         selectedPayerNickname = vm.selectedPayerNickname,
         onPayerSelected = { vm.selectPayer(it) },
         errorMessage = vm.errorMessage,
         isLoading = vm.isLoading,
-        onLocationClick = {
-            val granted = LOCATION_PERMISSIONS.any {
-                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-            }
-            if (granted) {
-                coroutineScope.launch { vm.fetchLocation(context) }
-            } else {
-                locationPermissionLauncher.launch(LOCATION_PERMISSIONS)
-            }
-        },
+        onChoosePlace = { choosingPlace = true },
+        onClearPlace = vm::clearPlace,
         onSave = { coroutineScope.launch { if (vm.save()) onSaved() } },
         onBack = onBack
     )
@@ -104,13 +89,15 @@ internal fun AddExpenseContent(
     description: String,
     onDescriptionChange: (String) -> Unit,
     placeLabel: String,
+    placeAddress: String = "",
     members: List<Member> = emptyList(),
     selectedPayerId: String = "",
     selectedPayerNickname: String = "",
     onPayerSelected: (Member) -> Unit = {},
     errorMessage: String?,
     isLoading: Boolean,
-    onLocationClick: () -> Unit,
+    onChoosePlace: () -> Unit,
+    onClearPlace: () -> Unit = {},
     onSave: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -157,25 +144,22 @@ internal fun AddExpenseContent(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // GPS location row
+            // Place: a named spot from the picker, or just the position
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (placeLabel.isNotBlank()) {
-                    Text(
-                        placeLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f)
-                    )
-                } else {
-                    Text(
-                        "No location",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
-                    )
+                Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    if (placeLabel.isBlank()) {
+                        Text("No place", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text(placeLabel, style = MaterialTheme.typography.bodyMedium)
+                        if (placeAddress.isNotBlank()) {
+                            Text(placeAddress, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
-                IconButton(onClick = onLocationClick) {
-                    Icon(Icons.Default.LocationOn, "Get location")
-                }
+                if (placeLabel.isNotBlank()) TextButton(onClick = onClearPlace) { Text("Remove") }
+                TextButton(onClick = onChoosePlace) { Text(if (placeLabel.isBlank()) "Add place" else "Change") }
             }
 
             // Payer selector
@@ -219,7 +203,8 @@ private fun AddExpenseSheetPreview() {
             onAmountChange = {},
             description = "Dinner at Le Comptoir",
             onDescriptionChange = {},
-            placeLabel = "Le Comptoir du Pantheon, Paris",
+            placeLabel = "Le Comptoir du Panthéon",
+            placeAddress = "5 Rue Soufflot, 75005 Paris",
             members = listOf(
                 Member(userId = "me", nickname = "Alice", avatarId = "avatar_01", role = "owner"),
                 Member(userId = "u2", nickname = "Bob", avatarId = "avatar_03", role = "member")
@@ -228,7 +213,7 @@ private fun AddExpenseSheetPreview() {
             selectedPayerNickname = "Alice",
             errorMessage = null,
             isLoading = false,
-            onLocationClick = {},
+            onChoosePlace = {},
             onSave = {},
             onBack = {}
         )
@@ -250,7 +235,7 @@ private fun AddExpenseSheetEmptyPreview() {
             placeLabel = "",
             errorMessage = null,
             isLoading = false,
-            onLocationClick = {},
+            onChoosePlace = {},
             onSave = {},
             onBack = {}
         )
@@ -272,7 +257,7 @@ private fun EditExpenseSheetPreview() {
             placeLabel = "Gare du Nord, Paris",
             errorMessage = null,
             isLoading = false,
-            onLocationClick = {},
+            onChoosePlace = {},
             onSave = {},
             onBack = {}
         )

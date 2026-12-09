@@ -113,6 +113,10 @@ class FirebaseDayRepository(
             "arrivalTime" to draft.arrivalTime,
             "arrivesNextDay" to draft.arrivesNextDay,
             "booking" to draft.booking,
+            // A place's position; deleted when the place is removed, so no stale pin is left.
+            "lat" to (draft.lat ?: FieldValue.delete()),
+            "lng" to (draft.lng ?: FieldValue.delete()),
+            "placeAddress" to draft.placeAddress,
             "title" to draft.title,
             "locationName" to draft.locationName,
             "authorId" to author.first,
@@ -153,12 +157,13 @@ class FirebaseDayRepository(
             "amount" to draft.amount,
             "description" to draft.description,
             "placeLabel" to draft.placeLabel,
+            "placeAddress" to draft.placeAddress,
+            "lat" to (draft.lat ?: FieldValue.delete()),
+            "lng" to (draft.lng ?: FieldValue.delete()),
             "authorId" to author.first,
             "authorNickname" to author.second,
             "authorAvatarId" to author.third
         )
-        if (draft.lat != null) data["lat"] = draft.lat
-        if (draft.lng != null) data["lng"] = draft.lng
         if (draft.expenseId == null) {
             data["createdAt"] = FieldValue.serverTimestamp()
             // Who actually added the entry; the payer is stored separately in authorId.
@@ -230,6 +235,9 @@ class FirebaseDayRepository(
             arrivalTime = getString("arrivalTime") ?: "",
             arrivesNextDay = getBoolean("arrivesNextDay") ?: false,
             booking = getString("booking") ?: "",
+            lat = getDouble("lat"),
+            lng = getDouble("lng"),
+            placeAddress = getString("placeAddress") ?: "",
             title = getString("title") ?: "",
             locationName = getString("locationName") ?: "",
             authorId = getString("authorId") ?: "",
@@ -256,6 +264,7 @@ class FirebaseDayRepository(
             lat = getDouble("lat"),
             lng = getDouble("lng"),
             placeLabel = getString("placeLabel") ?: "",
+            placeAddress = getString("placeAddress") ?: "",
             authorId = getString("authorId") ?: "",
             authorNickname = getString("authorNickname") ?: "",
             authorAvatarId = getString("authorAvatarId") ?: "avatar_01",

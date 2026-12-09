@@ -4,8 +4,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +24,7 @@ import com.wergogo.travelnote.ui.components.OptionGrid
 import com.wergogo.travelnote.ui.components.PayerSelector
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.eventTypeOptions
+import com.wergogo.travelnote.ui.places.PlacePickerDialog
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import kotlinx.coroutines.launch
 
@@ -45,6 +49,13 @@ fun AddEventScreen(
     val members by vm.members.collectAsState()
     // Airport codes read best in capitals; station and place names are kept as typed.
     val routeInput: (String) -> String = { if (vm.eventType == EventType.FLIGHT) it.uppercase() else it }
+    var choosingPlace by rememberSaveable { mutableStateOf(false) }
+    if (choosingPlace) {
+        PlacePickerDialog(
+            onPick = { vm.usePlace(it); choosingPlace = false },
+            onDismiss = { choosingPlace = false }
+        )
+    }
 
     AddEventContent(
         isEditMode = vm.isEditMode,
@@ -61,7 +72,8 @@ fun AddEventScreen(
         title = vm.title,
         onTitleChange = { vm.title = it },
         locationName = vm.locationName,
-        onLocationNameChange = { vm.locationName = it },
+        onLocationNameChange = vm::onLocationNameChange,
+        onChoosePlace = { choosingPlace = true },
         cost = vm.cost,
         onCostChange = { vm.cost = it },
         arrivalTime = vm.arrivalTime,
@@ -102,6 +114,7 @@ internal fun AddEventContent(
     onTitleChange: (String) -> Unit,
     locationName: String,
     onLocationNameChange: (String) -> Unit,
+    onChoosePlace: () -> Unit = {},
     cost: String,
     onCostChange: (String) -> Unit,
     arrivalTime: String = "",
@@ -214,6 +227,11 @@ internal fun AddEventContent(
                     value = locationName,
                     onValueChange = onLocationNameChange,
                     label = { Text("Location (optional)") },
+                    trailingIcon = {
+                        IconButton(onClick = onChoosePlace) {
+                            Icon(Icons.Default.Place, contentDescription = "Choose a place")
+                        }
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

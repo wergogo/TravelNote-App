@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
     id("com.google.gms.google-services")
 }
 
@@ -39,6 +40,22 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true   // BuildConfig.VERSION_NAME for the version label on Profile
+    }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true   // Robolectric renders previews with the app's resources
+            all { it.systemProperties["robolectric.pixelCopyRenderMode"] = "hardware" }
+        }
+    }
+}
+
+// Renders every @Preview to a PNG during unit tests (./gradlew :app:recordRoborazziDebug), so
+// screen changes can be checked without a phone or a sign-in. Output: app/build/outputs/roborazzi.
+roborazzi {
+    generateComposePreviewRobolectricTests {
+        enable = true
+        packages = listOf("com.wergogo.travelnote")
+        includePrivatePreviews = true
     }
 }
 
@@ -83,4 +100,13 @@ dependencies {
 
     // Test
     testImplementation(libs.kotlinx.coroutines.test)
+
+    // Screenshot tests: Roborazzi on Robolectric, one generated test per @Preview
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.compose.preview.scanner.support)
+    testImplementation(libs.composable.preview.scanner)
 }

@@ -3,6 +3,7 @@ package com.wergogo.travelnote.ui.addevent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -228,30 +229,35 @@ internal fun AddEventContent(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                TimeField(
+                    label = "Arrives (optional)",
+                    value = displayTime(arrivalTime, use24Hour),
+                    onClick = { picking = TimePick.Arrival },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                // On its own row, so large text has room. It turns itself on when the arrival is
+                // earlier than the departure; still a switch, for a journey longer than a day. Off
+                // without an arrival. The whole row toggles it and names it for TalkBack.
+                val hasArrival = arrivalTime.isNotBlank()
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = arrivesNextDay,
+                            enabled = hasArrival,
+                            role = Role.Switch,
+                            onValueChange = onArrivesNextDayChange
+                        )
                 ) {
-                    TimeField(
-                        label = "Arrives (optional)",
-                        value = displayTime(arrivalTime, use24Hour),
-                        onClick = { picking = TimePick.Arrival },
-                        modifier = Modifier.weight(1f)
-                    )
-                    // Turns itself on when the arrival is earlier than the departure; still a
-                    // switch, for a journey longer than a day. Off without an arrival.
-                    val hasArrival = arrivalTime.isNotBlank()
                     Text(
-                        "Next day",
+                        "Arrives the next day",
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (hasArrival) Color.Unspecified
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                        modifier = Modifier.weight(1f).padding(end = 12.dp)
                     )
-                    Switch(
-                        checked = arrivesNextDay,
-                        onCheckedChange = onArrivesNextDayChange,
-                        enabled = hasArrival
-                    )
+                    Switch(checked = arrivesNextDay, onCheckedChange = null, enabled = hasArrival)
                 }
                 OutlinedTextField(
                     value = carrier,
@@ -560,6 +566,39 @@ private fun AddEventTrainPreview() {
             onCostChange = {},
             arrivalTime = "10:06",
             booking = "QX7R2, seat 41",
+            errorMessage = null,
+            isLoading = false,
+            onSave = {},
+            onBack = {}
+        )
+    }
+}
+
+/** The largest font on a small phone, as one long capture: the time fields and Next day each get a row. */
+@Preview(showBackground = true, widthDp = 360, heightDp = 1500, fontScale = 2f)
+@Composable
+private fun AddEventTrainLargeFontPreview() {
+    TravelnoteTheme {
+        AddEventContent(
+            isEditMode = false,
+            eventType = EventType.TRAIN,
+            onEventTypeChange = {},
+            time = "22:40",
+            onTimeChange = {},
+            departFrom = "Paris Gare de Lyon",
+            onDepartFromChange = {},
+            arriveAt = "Milano Centrale",
+            onArriveAtChange = {},
+            carrier = "Frecciarossa 9241",
+            onCarrierChange = {},
+            title = "",
+            onTitleChange = {},
+            locationName = "",
+            onLocationNameChange = {},
+            cost = "54.00",
+            onCostChange = {},
+            arrivalTime = "06:05",
+            arrivesNextDay = true,
             errorMessage = null,
             isLoading = false,
             onSave = {},

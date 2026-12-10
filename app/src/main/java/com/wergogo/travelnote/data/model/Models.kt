@@ -16,7 +16,9 @@ enum class EventType {
 enum class ExpenseCategory {
     FOOD, TRANSPORT, SHOPPING, ACCOMMODATION, OTHER;
 
-    fun displayName(): String = name.lowercase().replaceFirstChar { it.uppercase() }
+    /** The category as people read it. Accommodation reads "Stay", like its card on the day screen. */
+    fun displayName(): String =
+        if (this == ACCOMMODATION) "Stay" else name.lowercase().replaceFirstChar { it.uppercase() }
 }
 
 enum class TripVisibility { OPEN, LOCKED }

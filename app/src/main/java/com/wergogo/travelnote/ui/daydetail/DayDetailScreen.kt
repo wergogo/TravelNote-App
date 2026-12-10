@@ -86,6 +86,7 @@ import com.wergogo.travelnote.ui.components.TripUnavailable
 import com.wergogo.travelnote.ui.components.color
 import com.wergogo.travelnote.ui.components.icon
 import com.wergogo.travelnote.ui.components.iconColor
+import com.wergogo.travelnote.ui.components.widestTextWidth
 import com.wergogo.travelnote.ui.theme.SelectedContainer
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.dayLabel
@@ -403,6 +404,10 @@ private fun SelectMark(isSelected: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
+// The widest times the rail may show, to size it.
+private val RAIL_TIMES_24H = listOf("00:00", "12:45", "23:59")
+private val RAIL_TIMES_12H = listOf("10:00", "12:45")
+
 /** One plan on the timeline: its time on the rail, a dot in its category colour, and its card. */
 @Composable
 private fun TimelineStop(
@@ -417,12 +422,19 @@ private fun TimelineStop(
     val shape = MaterialTheme.shapes.medium
     val use24Hour = LocalUse24HourClock.current
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        // "08:10", or "8:10" over a small "AM" so 12-hour times fit the same rail.
+        // "08:10", or "8:10" over a small "AM" so 12-hour times fit the same rail. The rail is as
+        // wide as the widest time in the phone's font size, so large text never wraps it.
         val (clock, period) = displayTimeParts(event.time, use24Hour)
-        Column(Modifier.width(48.dp).padding(top = 16.dp)) {
-            Text(clock, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val clockStyle = MaterialTheme.typography.labelLarge
+        val periodStyle = MaterialTheme.typography.labelSmall
+        val railWidth = maxOf(
+            widestTextWidth(if (use24Hour) RAIL_TIMES_24H else RAIL_TIMES_12H, clockStyle),
+            widestTextWidth(listOf("AM", "PM"), periodStyle)
+        ) + 8.dp
+        Column(Modifier.width(railWidth).padding(top = 16.dp)) {
+            Text(clock, style = clockStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
             if (period.isNotEmpty()) {
-                Text(period, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(period, style = periodStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
             }
         }
         Column(
@@ -634,6 +646,29 @@ private fun DayDetailSelectingPreview() {
             onDeleteEntries = {},
             tripDays = previewDays,
             startSelected = listOf(EntryKeys.event("e2"), EntryKeys.expense("x2")),
+            onBack = {}
+        )
+    }
+}
+
+/** The largest font on a small phone: the time rail grows instead of wrapping "11:00 AM". */
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, fontScale = 2f)
+@Composable
+private fun DayDetailLargeFontPreview() {
+    TravelnoteTheme {
+        DayDetailContent(
+            dateKey = "2026-06-23",
+            currency = "USD",
+            events = previewEvents,
+            expenses = previewExpenses,
+            notes = previewNotes,
+            onAddEvent = {},
+            onEditEvent = {},
+            onAddExpense = {},
+            onEditExpense = {},
+            onAddNote = {},
+            onDeleteEntries = {},
+            tripDays = previewDays,
             onBack = {}
         )
     }

@@ -241,6 +241,29 @@ private fun AddExpenseSheetEmptyPreview() {
     }
 }
 
+/** The largest font on a small phone: the category grid drops to two columns, so "Shopping" fits. */
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, fontScale = 2f)
+@Composable
+private fun AddExpenseLargeFontPreview() {
+    TravelnoteTheme {
+        AddExpenseContent(
+            isEditMode = false,
+            category = ExpenseCategory.ACCOMMODATION,
+            onCategoryChange = {},
+            amount = "120.00",
+            onAmountChange = {},
+            description = "Hotel Diamante K",
+            onDescriptionChange = {},
+            placeLabel = "",
+            errorMessage = null,
+            isLoading = false,
+            onChoosePlace = {},
+            onSave = {},
+            onBack = {}
+        )
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun EditExpenseSheetPreview() {

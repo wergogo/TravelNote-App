@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wergogo.travelnote.data.model.EventType
 import com.wergogo.travelnote.data.model.ExpenseCategory
@@ -45,7 +47,8 @@ data class GridOption<T>(
 
 /**
  * Single-choice picker laid out as rows of equal-width icon buttons, so every option is visible
- * without scrolling. Announced to accessibility services as a radio group.
+ * without scrolling. Announced to accessibility services as a radio group. It uses up to [columns]
+ * per row, fewer when the longest label wouldn't fit at the phone's font size.
  */
 @Composable
 fun <T> OptionGrid(
@@ -55,13 +58,33 @@ fun <T> OptionGrid(
     modifier: Modifier = Modifier,
     columns: Int = 3
 ) {
-    val perRow = columns.coerceAtMost(options.size).coerceAtLeast(1)
+    val labelWidth = widestTextWidth(
+        options.map { it.label },
+        MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+    )
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val spacing = 8.dp
+        val needed = labelWidth + 12.dp   // the button's own padding and outline
+        var perRow = columns.coerceAtMost(options.size).coerceAtLeast(1)
+        while (perRow > 1 && (maxWidth - spacing * (perRow - 1)) / perRow < needed) perRow--
+        OptionRows(options, selected, onSelect, perRow, spacing)
+    }
+}
+
+@Composable
+private fun <T> OptionRows(
+    options: List<GridOption<T>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    perRow: Int,
+    spacing: Dp
+) {
     Column(
-        modifier = modifier.fillMaxWidth().selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(spacing)
     ) {
         options.chunked(perRow).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
                 row.forEach { option ->
                     OptionButton(
                         option = option,

@@ -46,7 +46,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +66,7 @@ import com.wergogo.travelnote.ui.components.MemberAvatarRow
 import com.wergogo.travelnote.ui.components.TripUnavailable
 import com.wergogo.travelnote.ui.components.icon
 import com.wergogo.travelnote.ui.components.iconColor
+import com.wergogo.travelnote.ui.components.widestTextWidth
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.ui.theme.Warning
 import com.wergogo.travelnote.util.DefaultImages
@@ -319,6 +319,11 @@ private fun SpentCard(trip: Trip, spent: Double, members: List<Member>) {
 
 private const val PLANS_SHOWN = 4
 
+// The widest labels the agenda's columns may show, to size them.
+private val WEEKDAYS = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+private val AGENDA_TIMES_24H = listOf("00:00", "12:45", "23:59")
+private val AGENDA_TIMES_12H = listOf("10:00 AM", "12:45 PM")
+
 /** A day's row: "TUE 06/16" beside its plans with their times. Today's row is teal, with a label. */
 @Composable
 private fun AgendaDay(day: ItineraryItem.Day, onClick: () -> Unit) {
@@ -337,18 +342,25 @@ private fun AgendaDay(day: ItineraryItem.Day, onClick: () -> Unit) {
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(Modifier.width(60.dp)) {
+            // As wide as the widest weekday and date in the phone's font size, so every row lines
+            // up and large text never wraps "06/20".
+            val weekdayStyle = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp)
+            val dateStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black)
+            val dateWidth = maxOf(widestTextWidth(WEEKDAYS, weekdayStyle), widestTextWidth(listOf("00/00"), dateStyle))
+            Column(Modifier.width(dateWidth)) {
                 Text(
                     weekdayLabel(day.dateKey).uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    letterSpacing = 1.sp,
-                    color = muted
+                    style = weekdayStyle,
+                    color = muted,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Text(
                     dayLabel(day.dateKey),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    color = if (day.isToday) content else colors.primary
+                    style = dateStyle,
+                    color = if (day.isToday) content else colors.primary,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -360,16 +372,19 @@ private fun AgendaDay(day: ItineraryItem.Day, onClick: () -> Unit) {
                 if (day.plans.isEmpty()) {
                     Text("Nothing planned yet", style = MaterialTheme.typography.bodyMedium, color = muted)
                 }
-                // Wide enough for "12:45 PM", growing with the phone's font size like the text does.
+                // As wide as "12:45 PM" in the phone's font size: measured, because large text
+                // grows faster than a fixed width would, and AM or PM was cut off.
                 val use24Hour = LocalUse24HourClock.current
-                val timeWidth = with(LocalDensity.current) { (if (use24Hour) 38 else 60).sp.toDp() }
+                val timeStyle = MaterialTheme.typography.bodySmall
+                val timeWidth = widestTextWidth(if (use24Hour) AGENDA_TIMES_24H else AGENDA_TIMES_12H, timeStyle)
                 day.plans.take(PLANS_SHOWN).forEach { plan ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             displayTime(plan.time, use24Hour),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = timeStyle,
                             color = muted,
                             maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.width(timeWidth)
                         )
                         Icon(
@@ -459,6 +474,27 @@ private val cancunPlans = mapOf(
 @Preview(showBackground = true)
 @Composable
 private fun TripOverviewPreview() {
+    TravelnoteTheme {
+        TripOverviewContent(
+            trip = cancun,
+            members = previewMembers,
+            spent = 885.0,
+            daySummaries = cancunPlans,
+            isOwner = true,
+            today = LocalDate.of(2026, 6, 20),
+            onDayClick = {},
+            onEditTrip = {},
+            onMembersClick = {},
+            onMapClick = {},
+            onBack = {}
+        )
+    }
+}
+
+/** The largest font on a small phone: times keep their AM and PM, and dates stay on one line. */
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, fontScale = 2f)
+@Composable
+private fun TripOverviewLargeFontPreview() {
     TravelnoteTheme {
         TripOverviewContent(
             trip = cancun,

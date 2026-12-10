@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Map
@@ -184,12 +185,15 @@ internal fun TripOverviewContent(
                     )
                 }
                 val listState = rememberLazyListState()
+                // A trip with no plans yet says how to start, under the spent card.
+                val noPlansYet = agenda.none { it is ItineraryItem.Day && it.plans.isNotEmpty() }
                 LaunchedEffect(trip.id, todayKey, plansLoaded) {
-                    // Open at today, once the days are known. The two items above the agenda are
-                    // the headline and the spent card.
+                    // Open at today once the days are known, with the row before it peeking in.
+                    // Above the agenda: the headline, the spent card and, maybe, the hint.
                     if (!plansLoaded) return@LaunchedEffect
                     val todayRow = agenda.indexOfFirst { it is ItineraryItem.Day && it.isToday }
-                    if (todayRow >= 2) listState.scrollToItem(todayRow + 1)
+                    val itemsAbove = if (noPlansYet) 3 else 2
+                    if (todayRow >= 2) listState.scrollToItem(todayRow + itemsAbove - 1)
                 }
                 LazyColumn(
                     state = listState,
@@ -204,6 +208,16 @@ internal fun TripOverviewContent(
                         return@LazyColumn
                     }
                     item { SpentCard(trip = trip, spent = spent, members = members) }
+                    if (noPlansYet) {
+                        item {
+                            Text(
+                                "Tap a day to add plans",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                            )
+                        }
+                    }
                     items(agenda) { entry ->
                         when (entry) {
                             is ItineraryItem.Day -> AgendaDay(entry, onClick = { onDayClick(entry.dateKey) })
@@ -398,7 +412,10 @@ private fun AgendaDay(day: ItineraryItem.Day, onClick: () -> Unit) {
     }
 }
 
-/** "06/17 – 06/19 · 3 days, nothing planned", in a dashed outline; opens the first of those days. */
+/**
+ * "06/17 – 06/19 · 3 days, nothing planned", in a dashed outline; opens the first of those days.
+ * The chevron says it can be tapped.
+ */
 @Composable
 private fun EmptyDays(run: ItineraryItem.EmptyRun, onClick: () -> Unit) {
     val outline = MaterialTheme.colorScheme.outline
@@ -422,9 +439,21 @@ private fun EmptyDays(run: ItineraryItem.EmptyRun, onClick: () -> Unit) {
                     )
                 )
             }
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .padding(start = 14.dp, top = 12.dp, end = 8.dp, bottom = 12.dp)
     ) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

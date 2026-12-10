@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import com.wergogo.travelnote.data.model.Event
 import com.wergogo.travelnote.data.model.Trip
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import org.junit.Rule
@@ -25,14 +26,14 @@ class TripOverviewStatesTest {
         startDate = "2026-05-01", endDate = "2026-05-03", totalBudget = 900.0, currency = "USD"
     )
 
-    private fun showTrip(trip: Trip?, plansLoaded: Boolean) {
+    private fun showTrip(trip: Trip?, plansLoaded: Boolean, summaries: Map<String, DaySummary> = emptyMap()) {
         compose.setContent {
             TravelnoteTheme {
                 TripOverviewContent(
                     trip = trip,
                     members = emptyList(),
                     spent = 0.0,
-                    daySummaries = emptyMap(),
+                    daySummaries = summaries,
                     isOwner = true,
                     today = LocalDate.of(2026, 4, 1),
                     plansLoaded = plansLoaded,
@@ -60,6 +61,21 @@ class TripOverviewStatesTest {
         compose.onNode(progress).assertExists()
         compose.onNodeWithText("$0.00").assertDoesNotExist()
         compose.onNodeWithText("nothing planned", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a trip with no plans says how to start`() {
+        showTrip(rome, plansLoaded = true)
+
+        compose.onNodeWithText("Tap a day to add plans").assertExists()
+    }
+
+    @Test
+    fun `the hint goes once there's a plan`() {
+        val plans = mapOf("2026-05-02" to DaySummary(events = listOf(Event(id = "e1", time = "10:00", title = "Colosseum"))))
+        showTrip(rome, plansLoaded = true, summaries = plans)
+
+        compose.onNodeWithText("Tap a day to add plans").assertDoesNotExist()
     }
 
     @Test

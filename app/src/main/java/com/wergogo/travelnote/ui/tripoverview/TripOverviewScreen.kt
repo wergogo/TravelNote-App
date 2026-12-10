@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +25,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -127,8 +126,9 @@ fun TripOverviewScreen(
 /**
  * A trip's page in design A, with its days as an agenda: one row per day with its plans and times,
  * runs of empty days folded into one line, and today highlighted (the page opens at it). The join
- * code lives on the People page. [onMapClick], when set, adds a Map button under the days.
- * Until [plansLoaded], a progress bar stands in for the spending and the days.
+ * code lives on the People page. [onMapClick], when set, adds a Map button to the top bar, beside
+ * People and Edit. The bar takes the trip's name once the headline scrolls away. Until
+ * [plansLoaded], a progress bar stands in for the spending and the days.
  */
 @Composable
 internal fun TripOverviewContent(
@@ -147,14 +147,23 @@ internal fun TripOverviewContent(
     onTripGone: () -> Unit = {},
     onBack: () -> Unit
 ) {
+    val listState = rememberLazyListState()
+    // The name is the page's headline; once that scrolls away (the page often opens at today),
+    // the bar shows it, so the trip is always named.
+    val headlineGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     Scaffold(
         topBar = {
-            // The trip's name is the page headline, so the bar keeps only its actions.
             AppTopBar(
-                title = "",
+                title = trip?.name.orEmpty(),
+                titleVisible = headlineGone,
                 onBack = onBack,
                 actions = {
                     if (trip != null) {
+                        if (onMapClick != null) {
+                            IconButton(onClick = onMapClick) {
+                                Icon(Icons.Default.Map, "Map")
+                            }
+                        }
                         if (isOwner) {
                             IconButton(onClick = onEditTrip) {
                                 Icon(Icons.Default.Edit, "Edit trip")
@@ -184,7 +193,6 @@ internal fun TripOverviewContent(
                         todayKey
                     )
                 }
-                val listState = rememberLazyListState()
                 // A trip with no plans yet says how to start, under the spent card.
                 val noPlansYet = agenda.none { it is ItineraryItem.Day && it.plans.isNotEmpty() }
                 LaunchedEffect(trip.id, todayKey, plansLoaded) {
@@ -222,15 +230,6 @@ internal fun TripOverviewContent(
                         when (entry) {
                             is ItineraryItem.Day -> AgendaDay(entry, onClick = { onDayClick(entry.dateKey) })
                             is ItineraryItem.EmptyRun -> EmptyDays(entry, onClick = { onDayClick(entry.firstDateKey) })
-                        }
-                    }
-                    if (onMapClick != null) {
-                        item {
-                            Button(onClick = onMapClick) {
-                                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Map")
-                            }
                         }
                     }
                 }

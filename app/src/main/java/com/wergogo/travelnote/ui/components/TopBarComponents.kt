@@ -1,5 +1,8 @@
 package com.wergogo.travelnote.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Luggage
@@ -18,16 +21,23 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 
+/** The app's top bar. [titleVisible] fades the title in and out, for a page whose headline names it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppTopBar(
     title: String,
     onBack: (() -> Unit)? = null,
+    titleVisible: Boolean = true,
     actions: @Composable () -> Unit = {}
 ) {
     TopAppBar(
-        title = { Text(title) },
+        title = {
+            AnimatedVisibility(visible = titleVisible, enter = fadeIn(), exit = fadeOut()) {
+                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
         navigationIcon = {
             if (onBack != null) {
                 IconButton(onClick = onBack) {

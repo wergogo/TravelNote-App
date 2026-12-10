@@ -26,13 +26,18 @@ class TripOverviewStatesTest {
         startDate = "2026-05-01", endDate = "2026-05-03", totalBudget = 900.0, currency = "USD"
     )
 
-    private fun showTrip(trip: Trip?, plansLoaded: Boolean, summaries: Map<String, DaySummary> = emptyMap()) {
+    private fun showTrip(
+        trip: Trip?,
+        plansLoaded: Boolean,
+        summaries: Map<String, DaySummary> = emptyMap(),
+        spent: Double = 0.0
+    ) {
         compose.setContent {
             TravelnoteTheme {
                 TripOverviewContent(
                     trip = trip,
                     members = emptyList(),
-                    spent = 0.0,
+                    spent = spent,
                     daySummaries = summaries,
                     isOwner = true,
                     today = LocalDate.of(2026, 4, 1),
@@ -61,6 +66,20 @@ class TripOverviewStatesTest {
         compose.onNode(progress).assertExists()
         compose.onNodeWithText("$0.00").assertDoesNotExist()
         compose.onNodeWithText("nothing planned", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the meter says what's left of the budget`() {
+        showTrip(rome, plansLoaded = true, spent = 300.0)
+
+        compose.onNodeWithText("$600.00 left").assertExists()
+    }
+
+    @Test
+    fun `over budget is said in words, not by colour alone`() {
+        showTrip(rome, plansLoaded = true, spent = 1100.0)
+
+        compose.onNodeWithText("$200.00 over").assertExists()
     }
 
     @Test

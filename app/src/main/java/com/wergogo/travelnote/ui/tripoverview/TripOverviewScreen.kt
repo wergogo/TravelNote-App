@@ -257,7 +257,7 @@ private val CoverBlob = RoundedCornerShape(
     topStartPercent = 42, topEndPercent = 58, bottomEndPercent = 55, bottomStartPercent = 45
 )
 
-/** "Spent €1,140 of €2,400" with a meter and the members, next to the trip's cover. */
+/** "Spent €1,140 of €2,400" with a meter, what's left or over, and the members, next to the trip's cover. */
 @Composable
 private fun SpentCard(trip: Trip, spent: Double, members: List<Member>) {
     val budget = trip.totalBudget
@@ -315,6 +315,15 @@ private fun SpentCard(trip: Trip, spent: Double, members: List<Member>) {
                                 .background(if (overBudget) Warning else MaterialTheme.colorScheme.primary)
                         )
                     }
+                    // Said in words too, not by the orange alone.
+                    Text(
+                        text = if (overBudget) "${formatMoney(trip.currency, spent - budget)} over"
+                        else "${formatMoney(trip.currency, budget - spent)} left",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = if (overBudget) FontWeight.SemiBold else null,
+                        color = if (overBudget) Warning else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
                 }
                 if (members.isNotEmpty()) {
                     MemberAvatarRow(members = members, modifier = Modifier.padding(top = 8.dp))

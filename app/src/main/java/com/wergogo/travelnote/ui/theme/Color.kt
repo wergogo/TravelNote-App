@@ -42,7 +42,7 @@ val OnSurfaceVariant = Color(0xFF6B665C)  // muted text
 
 // Semantic
 val Success = Color(0xFF2E7D5B)   // under budget
-val Warning = Color(0xFFC2410C)   // over budget / warning
+val Warning = Color(0xFFBA3E0C)   // over budget: 4.6:1 on the spent card, so small words can use it
 val Error = Color(0xFFB3261E)
 
 // Category chip colors

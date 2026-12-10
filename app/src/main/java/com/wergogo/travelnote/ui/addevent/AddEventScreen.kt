@@ -31,12 +31,15 @@ import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.data.model.EventType
 import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.ui.components.AppTopBar
+import com.wergogo.travelnote.ui.components.FieldChrome
+import com.wergogo.travelnote.ui.components.FieldPair
 import com.wergogo.travelnote.ui.components.LocalUse24HourClock
 import com.wergogo.travelnote.ui.components.OptionGrid
 import com.wergogo.travelnote.ui.components.PayerSelector
 import com.wergogo.travelnote.ui.components.PlaceField
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.eventTypeOptions
+import com.wergogo.travelnote.ui.components.widestTextWidth
 import com.wergogo.travelnote.ui.places.PlacePickerDialog
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.currencyPrefix
@@ -199,25 +202,9 @@ internal fun AddEventContent(
                 onSelect = onEventTypeChange
             )
 
-            // 2. Time: when the activity starts, or when the route departs. The field opens the
-            //    clock dial for any time; an activity also gets chips for the common times.
-            TimeField(
-                label = if (eventType.isRoute) "Departs" else "Time",
-                value = displayTime(time, use24Hour),
-                onClick = { picking = TimePick.Time },
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (!eventType.isRoute) {
-                TimeChips(
-                    time = time,
-                    nowChoice = nowChoice,
-                    use24Hour = use24Hour,
-                    onPick = onTimeChange
-                )
-            }
-
-            // 3. Route fields: flight, train, bus, ferry, car
             if (eventType.isRoute) {
+                // 2. A route reads like a ticket: where from and to, then when it leaves and
+                //    arrives, side by side when they fit. Tapping a time opens the clock dial.
                 OutlinedTextField(
                     value = departFrom,
                     onValueChange = onDepartFromChange,
@@ -234,13 +221,30 @@ internal fun AddEventContent(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                TimeField(
-                    label = "Arrives (optional)",
-                    value = displayTime(arrivalTime, use24Hour),
-                    onClick = { picking = TimePick.Arrival },
-                    modifier = Modifier.fillMaxWidth()
+                FieldPair(
+                    fieldWidth = widestTextWidth(
+                        listOf("Departs", "Arrives", displayTime("12:45", use24Hour)),
+                        MaterialTheme.typography.bodyLarge
+                    ) + FieldChrome,
+                    first = { modifier ->
+                        TimeField(
+                            label = "Departs",
+                            value = displayTime(time, use24Hour),
+                            onClick = { picking = TimePick.Time },
+                            modifier = modifier
+                        )
+                    },
+                    second = { modifier ->
+                        TimeField(
+                            label = "Arrives",
+                            value = displayTime(arrivalTime, use24Hour),
+                            onClick = { picking = TimePick.Arrival },
+                            optional = true,
+                            modifier = modifier
+                        )
+                    }
                 )
-                // On its own row, so large text has room. It turns itself on when the arrival is
+                // On its own row, under both times. It turns itself on when the arrival is
                 // earlier than the departure; still a switch, for a journey longer than a day. Off
                 // without an arrival. The whole row toggles it and names it for TalkBack.
                 val hasArrival = arrivalTime.isNotBlank()
@@ -279,10 +283,21 @@ internal fun AddEventContent(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-            }
-
-            // 4. Activity fields
-            if (eventType == EventType.ACTIVITY) {
+            } else {
+                // 2. An activity: when it starts (the dial, or chips for the common times), what
+                //    it is, and where.
+                TimeField(
+                    label = "Time",
+                    value = displayTime(time, use24Hour),
+                    onClick = { picking = TimePick.Time },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                TimeChips(
+                    time = time,
+                    nowChoice = nowChoice,
+                    use24Hour = use24Hour,
+                    onPick = onTimeChange
+                )
                 OutlinedTextField(
                     value = title,
                     onValueChange = onTitleChange,
@@ -299,7 +314,7 @@ internal fun AddEventContent(
                 )
             }
 
-            // 5. Cost field
+            // 3. Cost field
             OutlinedTextField(
                 value = cost,
                 onValueChange = onCostChange,
@@ -310,7 +325,7 @@ internal fun AddEventContent(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // 6. Payer selector
+            // 4. Payer selector
             if (members.size > 1) {
                 PayerSelector(
                     members = members,
@@ -320,7 +335,7 @@ internal fun AddEventContent(
                 )
             }
 
-            // 7. Error message
+            // 5. Error message
             if (errorMessage != null) {
                 Text(
                     text = errorMessage,
@@ -328,7 +343,7 @@ internal fun AddEventContent(
                 )
             }
 
-            // 8. Save button
+            // 6. Save button
             PrimaryButton(
                 text = "Save plan",
                 enabled = !isLoading,
@@ -349,7 +364,13 @@ private val PRESET_TIMES = listOf("09:00", "12:00", "19:00")
  * only gives the look; the layer on top takes the tap and tells TalkBack what the field holds.
  */
 @Composable
-private fun TimeField(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun TimeField(
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    optional: Boolean = false   // said to TalkBack while it's empty
+) {
     Box(modifier) {
         OutlinedTextField(
             value = value,
@@ -369,7 +390,10 @@ private fun TimeField(label: String, value: String, onClick: () -> Unit, modifie
                 .padding(top = 8.dp)   // the outline starts below the floating label
                 .clip(OutlinedTextFieldDefaults.shape)
                 .clickable(onClickLabel = "Change time", role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = "$label, ${value.ifEmpty { "not set" }}" }
+                .semantics {
+                    contentDescription = if (value.isNotEmpty()) "$label, $value"
+                    else if (optional) "$label, optional, not set" else "$label, not set"
+                }
         )
     }
 }

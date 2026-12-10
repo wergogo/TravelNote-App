@@ -106,17 +106,32 @@ class AddEventTimeFieldTest {
         showForm(EventType.TRAIN, time = "08:10")
 
         compose.onNodeWithText("Now").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Departs, 08:10").performClick()
+        compose.onNodeWithContentDescription("Departs, 08:10").performScrollTo().performClick()
         compose.onNodeWithText("OK").performClick()
 
         assertEquals("08:10", pickedTime)
     }
 
     @Test
+    fun `a route reads like a ticket - from and to first, then departs beside arrives`() {
+        showForm(EventType.TRAIN, time = "08:10", arrival = "10:06")
+
+        // Positions in the whole form, also below the small test screen's fold.
+        fun position(node: androidx.compose.ui.test.SemanticsNodeInteraction) = node.fetchSemanticsNode().positionInRoot
+        val from = position(compose.onNodeWithText("From"))
+        val departs = position(compose.onNodeWithContentDescription("Departs, 08:10"))
+        val arrives = position(compose.onNodeWithContentDescription("Arrives, 10:06"))
+
+        assertTrue("from $from, departs $departs", from.y < departs.y)
+        assertEquals(departs.y, arrives.y)
+        assertTrue("departs $departs, arrives $arrives", departs.x < arrives.x)
+    }
+
+    @Test
     fun `the arrival dial opens where it's told and can clear a set arrival`() {
         showForm(EventType.TRAIN, time = "08:10", arrival = "10:06")
 
-        compose.onNodeWithContentDescription("Arrives (optional), 10:06").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Arrives, 10:06").performScrollTo().performClick()
         compose.onNodeWithText("Clear").performClick()
 
         assertTrue(cleared)
@@ -127,7 +142,7 @@ class AddEventTimeFieldTest {
     fun `an unset arrival's dial offers no Clear and picks a time`() {
         showForm(EventType.TRAIN, time = "08:10")
 
-        compose.onNodeWithContentDescription("Arrives (optional), not set").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Arrives, optional, not set").performScrollTo().performClick()
         compose.onNodeWithText("Clear").assertDoesNotExist()
         compose.onNodeWithText("OK").performClick()
 

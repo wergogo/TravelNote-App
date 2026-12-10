@@ -57,7 +57,47 @@ class DayDetailViewModel(
         viewModelScope.launch { dayRepo.observeNotes(tripId, dateKey).collect { _notes.value = it } }
     }
 
-    suspend fun deleteEvent(eventId: String) = dayRepo.deleteEvent(tripId, dateKey, eventId)
-    suspend fun deleteExpense(expenseId: String) = dayRepo.deleteExpense(tripId, dateKey, expenseId)
-    suspend fun deleteNote(noteId: String) = dayRepo.deleteNote(tripId, dateKey, noteId)
+    private val _deleteMessage = MutableStateFlow<String?>(null)
+    /** Why the last delete didn't fully work; null when it did. */
+    val deleteMessage: StateFlow<String?> = _deleteMessage.asStateFlow()
+
+    /**
+     * Deletes the selected entries, keyed by [EntryKeys]. It runs in the ViewModel's scope, so
+     * turning the phone mid-delete doesn't cancel it, and a failure is reported in [deleteMessage].
+     */
+    fun deleteEntries(keys: Collection<String>) {
+        viewModelScope.launch {
+            val failed = keys.count { key -> deleteEntry(key).isFailure }
+            _deleteMessage.value = when (failed) {
+                0 -> null
+                keys.size -> "Couldn't delete that. Check your connection and try again."
+                else -> "Couldn't delete $failed of ${keys.size} entries. Check your connection and try again."
+            }
+        }
+    }
+
+    fun clearDeleteMessage() {
+        _deleteMessage.value = null
+    }
+
+    private suspend fun deleteEntry(key: String): Result<Unit> {
+        val id = key.substringAfter(':')
+        return when (key.substringBefore(':')) {
+            EntryKeys.EVENT -> dayRepo.deleteEvent(tripId, dateKey, id)
+            EntryKeys.EXPENSE -> dayRepo.deleteExpense(tripId, dateKey, id)
+            EntryKeys.NOTE -> dayRepo.deleteNote(tripId, dateKey, id)
+            else -> Result.failure(IllegalArgumentException("Unknown entry $key"))
+        }
+    }
+}
+
+/** Keys that let one selection hold a day's events, expenses and notes: "event:e1", "note:n1". */
+object EntryKeys {
+    const val EVENT = "event"
+    const val EXPENSE = "expense"
+    const val NOTE = "note"
+
+    fun event(id: String) = "$EVENT:$id"
+    fun expense(id: String) = "$EXPENSE:$id"
+    fun note(id: String) = "$NOTE:$id"
 }

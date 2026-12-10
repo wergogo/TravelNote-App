@@ -1,7 +1,9 @@
 package com.wergogo.travelnote.ui.daydetail
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,9 +27,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -38,20 +44,30 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -75,7 +91,6 @@ import com.wergogo.travelnote.util.formatMoney
 import com.wergogo.travelnote.util.generateDateKeys
 import com.wergogo.travelnote.util.headline
 import com.wergogo.travelnote.util.weekdayLabel
-import kotlinx.coroutines.launch
 
 @Composable
 fun DayDetailScreen(
@@ -99,7 +114,7 @@ fun DayDetailScreen(
     val expenses by vm.expenses.collectAsState()
     val notes by vm.notes.collectAsState()
     val tripMissing by vm.tripMissing.collectAsState()
-    val coroutineScope = rememberCoroutineScope()
+    val deleteMessage by vm.deleteMessage.collectAsState()
 
     DayDetailContent(
         dateKey = dateKey,
@@ -112,9 +127,9 @@ fun DayDetailScreen(
         onAddExpense = onAddExpense,
         onEditExpense = onEditExpense,
         onAddNote = onAddNote,
-        onDeleteEvent = { id -> coroutineScope.launch { vm.deleteEvent(id) } },
-        onDeleteExpense = { id -> coroutineScope.launch { vm.deleteExpense(id) } },
-        onDeleteNote = { id -> coroutineScope.launch { vm.deleteNote(id) } },
+        onDeleteEntries = vm::deleteEntries,
+        deleteMessage = deleteMessage,
+        onDeleteMessageShown = vm::clearDeleteMessage,
         tripDays = trip?.let { generateDateKeys(it.startDate, it.endDate) } ?: emptyList(),
         onOpenDay = onOpenDay,
         tripMissing = tripMissing,
@@ -125,9 +140,11 @@ fun DayDetailScreen(
 
 /**
  * One day in design C: date chips to hop between days, the day's plans as a timeline, then
- * "Spent today" (every expense but stays), "Stay" (accommodation) and notes. Design A's floating
- * dock adds things: the coral button adds a plan, the icons beside it an expense or a note.
+ * "Spent today" (every expense but stays), "Stay" (accommodation) and notes, each a white card.
+ * Design A's floating dock adds things. Select (top right) or a long press on an entry starts
+ * selecting, to delete several entries at once. [startSelected] opens in that mode (previews).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DayDetailContent(
     dateKey: String,
@@ -140,43 +157,95 @@ internal fun DayDetailContent(
     onAddExpense: () -> Unit,
     onEditExpense: (expenseId: String) -> Unit,
     onAddNote: () -> Unit,
-    onDeleteEvent: (String) -> Unit,
-    onDeleteExpense: (String) -> Unit,
-    onDeleteNote: (String) -> Unit,
+    onDeleteEntries: (List<String>) -> Unit,
+    deleteMessage: String? = null,
+    onDeleteMessageShown: () -> Unit = {},
     tripDays: List<String> = emptyList(),
     onOpenDay: (String) -> Unit = {},
     tripMissing: Boolean = false,
     onTripGone: () -> Unit = {},
+    startSelected: List<String>? = null,
     onBack: () -> Unit
 ) {
-    // Delete confirmation state
-    var deleteEventId by remember { mutableStateOf<String?>(null) }
-    var deleteExpenseId by remember { mutableStateOf<String?>(null) }
-    var deleteNoteId by remember { mutableStateOf<String?>(null) }
+    var selecting by rememberSaveable { mutableStateOf(startSelected != null) }
+    val selection = rememberSaveable(
+        saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() })
+    ) { (startSelected ?: emptyList()).toMutableStateList() }
+    var confirming by remember { mutableStateOf(false) }
 
-    deleteEventId?.let { id ->
-        ConfirmDelete("Delete Event", "Are you sure you want to delete this event?",
-            onConfirm = { deleteEventId = null; onDeleteEvent(id) }, onDismiss = { deleteEventId = null })
+    // Entries deleted by another member drop out of the selection.
+    val existing = events.map { EntryKeys.event(it.id) } + expenses.map { EntryKeys.expense(it.id) } +
+        notes.map { EntryKeys.note(it.id) }
+    val selected = selection.filter { it in existing }
+
+    fun stopSelecting() {
+        selecting = false
+        selection.clear()
     }
-    deleteExpenseId?.let { id ->
-        ConfirmDelete("Delete Expense", "Are you sure you want to delete this expense?",
-            onConfirm = { deleteExpenseId = null; onDeleteExpense(id) }, onDismiss = { deleteExpenseId = null })
+    fun toggle(key: String) {
+        if (key in selection) selection.remove(key) else selection.add(key)
     }
-    deleteNoteId?.let { id ->
-        ConfirmDelete("Delete Note", "Are you sure you want to delete this note?",
-            onConfirm = { deleteNoteId = null; onDeleteNote(id) }, onDismiss = { deleteNoteId = null })
+    // A tap edits an entry, or ticks it while selecting; a long press starts selecting with it ticked.
+    fun tap(key: String, open: () -> Unit) = if (selecting) toggle(key) else open()
+    fun longPress(key: String) {
+        selecting = true
+        if (key !in selection) selection.add(key)
+    }
+    BackHandler(enabled = selecting) { stopSelecting() }
+
+    if (confirming) {
+        ConfirmDelete(
+            title = if (selected.size == 1) "Delete 1 entry?" else "Delete ${selected.size} entries?",
+            text = "This can't be undone.",
+            onConfirm = {
+                confirming = false
+                onDeleteEntries(selected)
+                stopSelecting()
+            },
+            onDismiss = { confirming = false }
+        )
+    }
+
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(deleteMessage) {
+        deleteMessage?.let {
+            snackbar.showSnackbar(it)
+            onDeleteMessageShown()
+        }
     }
 
     val weekday = weekdayLabel(dateKey)
+    val hasEntries = existing.isNotEmpty()
     Scaffold(
         topBar = {
-            AppTopBar(
-                title = if (weekday.isBlank()) dayLabel(dateKey) else "${dayLabel(dateKey)} · $weekday",
-                onBack = onBack
-            )
+            if (selecting) {
+                TopAppBar(
+                    title = { Text(if (selected.isEmpty()) "Select entries" else "${selected.size} selected") },
+                    navigationIcon = {
+                        IconButton(onClick = ::stopSelecting) { Icon(Icons.Default.Close, "Stop selecting") }
+                    },
+                    actions = {
+                        IconButton(onClick = { confirming = true }, enabled = selected.isNotEmpty()) {
+                            Icon(Icons.Default.Delete, "Delete selected")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                )
+            } else {
+                AppTopBar(
+                    title = if (weekday.isBlank()) dayLabel(dateKey) else "${dayLabel(dateKey)} · $weekday",
+                    onBack = onBack,
+                    actions = {
+                        if (!tripMissing && hasEntries) {
+                            IconButton(onClick = { selecting = true }) { Icon(Icons.Default.Checklist, "Select entries") }
+                        }
+                    }
+                )
+            }
         },
+        snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (!tripMissing) DayDock(onAddPlan = onAddEvent, onAddExpense = onAddExpense, onAddNote = onAddNote)
+            if (!tripMissing && !selecting) DayDock(onAddPlan = onAddEvent, onAddExpense = onAddExpense, onAddNote = onAddNote)
         },
         floatingActionButtonPosition = FabPosition.Center
     ) { innerPadding ->
@@ -188,11 +257,11 @@ internal fun DayDetailContent(
             return@Scaffold
         }
         Column(Modifier.padding(innerPadding)) {
-            if (tripDays.size > 1) DayChips(days = tripDays, selected = dateKey, onOpenDay = onOpenDay)
+            if (tripDays.size > 1 && !selecting) DayChips(days = tripDays, selected = dateKey, onOpenDay = onOpenDay)
 
             val spending = expenses.filter { it.category != ExpenseCategory.ACCOMMODATION }
             val stays = expenses.filter { it.category == ExpenseCategory.ACCOMMODATION }
-            if (events.isEmpty() && expenses.isEmpty() && notes.isEmpty()) {
+            if (!hasEntries) {
                 Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     EmptyState("Nothing planned yet. Use the buttons below to add a plan, an expense or a note.")
                 }
@@ -207,12 +276,15 @@ internal fun DayDetailContent(
                     item {
                         Column {
                             events.forEachIndexed { index, event ->
+                                val key = EntryKeys.event(event.id)
                                 TimelineStop(
                                     event = event,
                                     currency = currency,
                                     isLast = index == events.lastIndex,
-                                    onClick = { onEditEvent(event.id) },
-                                    onDelete = { deleteEventId = event.id }
+                                    selecting = selecting,
+                                    isSelected = key in selected,
+                                    onClick = { tap(key) { onEditEvent(event.id) } },
+                                    onLongClick = { longPress(key) }
                                 )
                             }
                         }
@@ -222,19 +294,19 @@ internal fun DayDetailContent(
                     item {
                         SectionBox(title = "Spent today") {
                             spending.forEach { expense ->
-                                ExpenseLine(expense, currency,
-                                    onClick = { onEditExpense(expense.id) },
-                                    onDelete = { deleteExpenseId = expense.id })
+                                val key = EntryKeys.expense(expense.id)
+                                ExpenseLine(expense, currency, selecting, key in selected,
+                                    onClick = { tap(key) { onEditExpense(expense.id) } },
+                                    onLongClick = { longPress(key) })
                             }
                             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                            Row(Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth().padding(end = 12.dp)) {
                                 Text("Total", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                                 Text(
                                     formatMoney(currency, spending.sumOf { it.amount }),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.ExtraBold
                                 )
-                                Spacer(Modifier.width(48.dp))   // lines up with the amounts above the delete buttons
                             }
                         }
                     }
@@ -243,9 +315,10 @@ internal fun DayDetailContent(
                     item {
                         SectionBox(title = "Stay") {
                             stays.forEach { expense ->
-                                ExpenseLine(expense, currency,
-                                    onClick = { onEditExpense(expense.id) },
-                                    onDelete = { deleteExpenseId = expense.id })
+                                val key = EntryKeys.expense(expense.id)
+                                ExpenseLine(expense, currency, selecting, key in selected,
+                                    onClick = { tap(key) { onEditExpense(expense.id) } },
+                                    onLongClick = { longPress(key) })
                             }
                         }
                     }
@@ -255,15 +328,13 @@ internal fun DayDetailContent(
                         SectionBox(title = "Notes") {
                             notes.forEachIndexed { index, note ->
                                 if (index > 0) {
-                                    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                                    HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
                                 }
-                                Row(verticalAlignment = Alignment.Top) {
+                                val key = EntryKeys.note(note.id)
+                                EntryRow(selecting, key in selected, onClick = { tap(key) {} }, onLongClick = { longPress(key) }) {
                                     Column(Modifier.weight(1f)) {
                                         Text(note.text, style = MaterialTheme.typography.bodyMedium)
                                         AuthorTag(note.authorAvatarId, note.authorNickname, note.createdAt)
-                                    }
-                                    IconButton(onClick = { deleteNoteId = note.id }) {
-                                        Icon(Icons.Default.Delete, "Delete note", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -312,9 +383,34 @@ private fun DayChips(days: List<String>, selected: String, onOpenDay: (String) -
     }
 }
 
+/** A round tick shown on each entry while selecting. */
+@Composable
+private fun SelectMark(isSelected: Boolean, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(if (isSelected) colors.primary else Color.Transparent)
+            .border(1.5.dp, if (isSelected) colors.primary else colors.outline, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (isSelected) Icon(Icons.Default.Check, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(14.dp))
+    }
+}
+
 /** One plan on the timeline: its time on the rail, a dot in its category colour, and its card. */
 @Composable
-private fun TimelineStop(event: Event, currency: String, isLast: Boolean, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun TimelineStop(
+    event: Event,
+    currency: String,
+    isLast: Boolean,
+    selecting: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val shape = MaterialTheme.shapes.medium
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Text(
             event.time,
@@ -342,12 +438,17 @@ private fun TimelineStop(event: Event, currency: String, isLast: Boolean, onClic
         }
         Spacer(Modifier.width(10.dp))
         Surface(
-            onClick = onClick,
-            shape = MaterialTheme.shapes.medium,
+            shape = shape,
             color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.weight(1f).padding(bottom = 10.dp)
+            modifier = Modifier
+                .weight(1f)
+                .padding(bottom = 10.dp)
+                .then(if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+                .clip(shape)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .semantics { if (selecting) selected = isSelected }
         ) {
-            Row(Modifier.padding(start = 14.dp, top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.padding(start = 14.dp, top = 10.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(event.headline(), style = MaterialTheme.typography.titleSmall)
                     val line = listOf(event.detail(), if (event.cost > 0) formatMoney(currency, event.cost) else "")
@@ -358,19 +459,17 @@ private fun TimelineStop(event: Event, currency: String, isLast: Boolean, onClic
                     }
                     AuthorTag(event.authorAvatarId, event.authorNickname, event.createdAt)
                 }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, "Delete event", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                if (selecting) SelectMark(isSelected, Modifier.padding(start = 8.dp))
             }
         }
     }
 }
 
-/** A sand box with a title, for Spent today, Stay and Notes. */
+/** A white card with a title, for Spent today, Stay and Notes. */
 @Composable
 private fun SectionBox(title: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = MaterialTheme.shapes.large
     ) {
@@ -382,13 +481,44 @@ private fun SectionBox(title: String, content: @Composable ColumnScope.() -> Uni
     }
 }
 
-/** An expense in a box: its category icon, what it was and who paid, and the amount. Tap to edit. */
+/** A row inside a card that can be tapped, long-pressed and ticked while selecting. */
 @Composable
-private fun ExpenseLine(expense: Expense, currency: String, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun EntryRow(
+    selecting: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .semantics { if (selecting) selected = isSelected }
+            .padding(vertical = 4.dp)
     ) {
+        if (selecting) {
+            SelectMark(isSelected)
+            Spacer(Modifier.width(10.dp))
+        }
+        content()
+        Spacer(Modifier.width(12.dp))
+    }
+}
+
+/** An expense in a card: its category icon, what it was and who paid, and the amount. */
+@Composable
+private fun ExpenseLine(
+    expense: Expense,
+    currency: String,
+    selecting: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    EntryRow(selecting, isSelected, onClick, onLongClick) {
         Icon(
             expense.category.icon,
             contentDescription = expense.category.displayName(),
@@ -408,9 +538,6 @@ private fun ExpenseLine(expense: Expense, currency: String, onClick: () -> Unit,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold
         )
-        IconButton(onClick = onDelete) {
-            Icon(Icons.Default.Delete, "Delete expense", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 
@@ -434,49 +561,69 @@ private fun DayDock(onAddPlan: () -> Unit, onAddExpense: () -> Unit, onAddNote: 
     }
 }
 
-private val previewDays = listOf("2026-07-28", "2026-07-29", "2026-07-30", "2026-07-31", "2026-08-01")
+private val previewDays = listOf("2026-06-21", "2026-06-22", "2026-06-23", "2026-06-24", "2026-06-25")
+
+private val previewEvents = listOf(
+    Event(id = "e1", type = EventType.BUS, time = "11:00", cost = 12.0,
+        departFrom = "Cancún", arriveAt = "Tulum", carrier = "ADO 1203", arrivalTime = "13:10",
+        authorNickname = "Alice", authorAvatarId = "avatar_01"),
+    Event(id = "e2", type = EventType.ACTIVITY, time = "15:00", cost = 87.0, title = "Tulum ruins",
+        locationName = "Zona Arqueológica", authorNickname = "Bob", authorAvatarId = "avatar_03")
+)
+
+private val previewExpenses = listOf(
+    Expense(id = "x1", category = ExpenseCategory.FOOD, amount = 11.0, description = "Tacos al pastor",
+        authorNickname = "Alice", authorAvatarId = "avatar_01"),
+    Expense(id = "x2", category = ExpenseCategory.SHOPPING, amount = 22.0, description = "Market souvenirs",
+        authorNickname = "Bob", authorAvatarId = "avatar_03"),
+    Expense(id = "x3", category = ExpenseCategory.ACCOMMODATION, amount = 33.0, description = "Hotel Diamante K",
+        authorNickname = "Alice", authorAvatarId = "avatar_01")
+)
+
+private val previewNotes = listOf(
+    Note(id = "n1", text = "Bring cash for the colectivo back.", authorNickname = "Alice", authorAvatarId = "avatar_01")
+)
 
 @Preview(showBackground = true)
 @Composable
 private fun DayDetailScreenPreview() {
     TravelnoteTheme {
         DayDetailContent(
-            dateKey = "2026-07-29",
-            currency = "EUR",
-            events = listOf(
-                Event(id = "e1", type = EventType.TRAIN, time = "08:10", cost = 54.0,
-                    departFrom = "Paris", arriveAt = "Lyon Part-Dieu", carrier = "TGV 6611", arrivalTime = "10:06",
-                    authorNickname = "Alice", authorAvatarId = "avatar_01"),
-                Event(id = "e2", type = EventType.ACTIVITY, time = "11:30", title = "Vieux Lyon walking tour",
-                    locationName = "Meet at Saint-Jean", authorNickname = "Bob", authorAvatarId = "avatar_03"),
-                Event(id = "e3", type = EventType.ACTIVITY, time = "15:00", title = "Basilique de Fourvière",
-                    locationName = "Fourvière hill", authorNickname = "Bob", authorAvatarId = "avatar_03"),
-                Event(id = "e4", type = EventType.TRAIN, time = "19:40", cost = 48.0,
-                    departFrom = "Lyon", arriveAt = "Paris Gare de Lyon", carrier = "TGV 6630",
-                    authorNickname = "Alice", authorAvatarId = "avatar_01")
-            ),
-            expenses = listOf(
-                Expense(id = "x1", category = ExpenseCategory.FOOD, amount = 38.0, description = "Lunch at Les Halles",
-                    authorNickname = "Alice", authorAvatarId = "avatar_01"),
-                Expense(id = "x2", category = ExpenseCategory.TRANSPORT, amount = 6.0, description = "Funicular",
-                    authorNickname = "Bob", authorAvatarId = "avatar_03"),
-                Expense(id = "x3", category = ExpenseCategory.SHOPPING, amount = 9.0, description = "Postcards",
-                    authorNickname = "Bob", authorAvatarId = "avatar_03"),
-                Expense(id = "x4", category = ExpenseCategory.ACCOMMODATION, amount = 120.0, description = "Hôtel du Marais",
-                    authorNickname = "Alice", authorAvatarId = "avatar_01")
-            ),
-            notes = listOf(
-                Note(id = "n1", text = "Bring the museum pass.", authorNickname = "Alice", authorAvatarId = "avatar_01")
-            ),
+            dateKey = "2026-06-23",
+            currency = "USD",
+            events = previewEvents,
+            expenses = previewExpenses,
+            notes = previewNotes,
             onAddEvent = {},
             onEditEvent = {},
             onAddExpense = {},
             onEditExpense = {},
             onAddNote = {},
-            onDeleteEvent = {},
-            onDeleteExpense = {},
-            onDeleteNote = {},
+            onDeleteEntries = {},
             tripDays = previewDays,
+            onBack = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun DayDetailSelectingPreview() {
+    TravelnoteTheme {
+        DayDetailContent(
+            dateKey = "2026-06-23",
+            currency = "USD",
+            events = previewEvents,
+            expenses = previewExpenses,
+            notes = previewNotes,
+            onAddEvent = {},
+            onEditEvent = {},
+            onAddExpense = {},
+            onEditExpense = {},
+            onAddNote = {},
+            onDeleteEntries = {},
+            tripDays = previewDays,
+            startSelected = listOf(EntryKeys.event("e2"), EntryKeys.expense("x2")),
             onBack = {}
         )
     }
@@ -487,8 +634,8 @@ private fun DayDetailScreenPreview() {
 private fun DayDetailScreenEmptyPreview() {
     TravelnoteTheme {
         DayDetailContent(
-            dateKey = "2026-07-31",
-            currency = "EUR",
+            dateKey = "2026-06-25",
+            currency = "USD",
             events = emptyList(),
             expenses = emptyList(),
             notes = emptyList(),
@@ -497,9 +644,7 @@ private fun DayDetailScreenEmptyPreview() {
             onAddExpense = {},
             onEditExpense = {},
             onAddNote = {},
-            onDeleteEvent = {},
-            onDeleteExpense = {},
-            onDeleteNote = {},
+            onDeleteEntries = {},
             tripDays = previewDays,
             onBack = {}
         )

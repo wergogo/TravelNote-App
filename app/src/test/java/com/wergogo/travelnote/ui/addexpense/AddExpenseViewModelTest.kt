@@ -63,7 +63,7 @@ class AddExpenseViewModelTest {
 
         assertFalse(vm.save())
 
-        assertEquals("Enter a valid amount", vm.errorMessage)
+        assertEquals("Enter an amount, like 12.50", vm.amountError)
         assertEquals(0, days.addExpenseCalls)
     }
 
@@ -74,7 +74,7 @@ class AddExpenseViewModelTest {
         for (bad in listOf("abc", "0", "0.0", "-5")) {
             vm.amount = bad
             assertFalse("amount '$bad'", vm.save())
-            assertEquals("Enter a valid amount", vm.errorMessage)
+            assertEquals("Enter an amount, like 12.50", vm.amountError)
         }
         assertEquals(0, days.addExpenseCalls)
     }

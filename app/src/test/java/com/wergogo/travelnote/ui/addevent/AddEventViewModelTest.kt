@@ -86,7 +86,7 @@ class AddEventViewModelTest {
 
         assertFalse(vm.save())
 
-        assertEquals("Time is required", vm.errorMessage)
+        assertEquals("Choose a time", vm.fieldErrors[PlanField.TIME])
         assertEquals(0, days.upsertEventCalls)
     }
 
@@ -97,7 +97,7 @@ class AddEventViewModelTest {
         for (bad in listOf("1430", "ab:cd", "12:5", "12:345", "12-30")) {
             vm.time = bad
             assertFalse("time '$bad'", vm.save())
-            assertEquals("Time must be in HH:mm format (e.g. 09:30)", vm.errorMessage)
+            assertEquals("Choose the time on the clock", vm.fieldErrors[PlanField.TIME])
         }
         assertEquals(0, days.upsertEventCalls)
     }
@@ -109,9 +109,21 @@ class AddEventViewModelTest {
         for (bad in listOf("24:00", "99:00", "12:60")) {
             vm.time = bad
             assertFalse("time '$bad'", vm.save())
-            assertEquals("Invalid time — hours 0-23, minutes 0-59", vm.errorMessage)
+            assertEquals("Choose the time on the clock", vm.fieldErrors[PlanField.TIME])
         }
         assertEquals(0, days.upsertEventCalls)
+    }
+
+    @Test
+    fun `every problem shows at once, each on its field, and editing a field clears its message`() = runTest {
+        val vm = addViewModel().apply { fillValidTrain(); departFrom = ""; arriveAt = ""; cost = "12,5,0" }
+
+        assertFalse(vm.save())
+        assertEquals(setOf(PlanField.FROM, PlanField.TO, PlanField.COST), vm.fieldErrors.keys)
+        assertNull(vm.errorMessage)
+
+        vm.fieldEdited(PlanField.FROM)
+        assertEquals(setOf(PlanField.TO, PlanField.COST), vm.fieldErrors.keys)
     }
 
     @Test
@@ -130,7 +142,7 @@ class AddEventViewModelTest {
 
         assertFalse(vm.save())
 
-        assertEquals("Cost must be a valid number", vm.errorMessage)
+        assertEquals("Enter a cost like 12.50, or leave it empty", vm.fieldErrors[PlanField.COST])
         assertEquals(0, days.upsertEventCalls)
     }
 
@@ -148,12 +160,12 @@ class AddEventViewModelTest {
         val vm = addViewModel().apply { fillValidFlight(); arriveAt = "" }
 
         assertFalse(vm.save())
-        assertEquals("From and To are required", vm.errorMessage)
+        assertEquals(mapOf(PlanField.TO to "Add where it arrives"), vm.fieldErrors)
 
         vm.arriveAt = "FCO"
         vm.departFrom = " "
         assertFalse(vm.save())
-        assertEquals("From and To are required", vm.errorMessage)
+        assertEquals(mapOf(PlanField.FROM to "Add where it leaves from"), vm.fieldErrors)
         assertEquals(0, days.upsertEventCalls)
     }
 
@@ -170,7 +182,7 @@ class AddEventViewModelTest {
 
         assertFalse(vm.save())
 
-        assertEquals("Title is required for activities", vm.errorMessage)
+        assertEquals("Add what you're doing", vm.fieldErrors[PlanField.TITLE])
         assertEquals(0, days.upsertEventCalls)
     }
 
@@ -230,7 +242,7 @@ class AddEventViewModelTest {
 
         assertFalse(vm.save())
 
-        assertEquals("From and To are required", vm.errorMessage)
+        assertEquals("Add where it arrives", vm.fieldErrors[PlanField.TO])
         assertEquals(0, days.upsertEventCalls)
     }
 
@@ -265,11 +277,11 @@ class AddEventViewModelTest {
         val vm = addViewModel().apply { fillValidTrain(); arrivalTime = "25:00" }
 
         assertFalse(vm.save())
-        assertEquals("Invalid arrival time — hours 0-23, minutes 0-59", vm.errorMessage)
+        assertEquals("Choose the arrival on the clock, or clear it", vm.fieldErrors[PlanField.ARRIVAL])
 
         vm.arrivalTime = "10.06"
         assertFalse(vm.save())
-        assertEquals("Arrival must be in HH:mm format (e.g. 09:30)", vm.errorMessage)
+        assertEquals("Choose the arrival on the clock, or clear it", vm.fieldErrors[PlanField.ARRIVAL])
 
         vm.arrivalTime = "9:05"
         assertTrue(vm.save())
@@ -471,11 +483,12 @@ class AddEventViewModelTest {
     fun `a successful save clears an earlier validation error`() = runTest {
         val vm = addViewModel()
         vm.save()
-        assertNotNull(vm.errorMessage)
+        assertTrue(vm.fieldErrors.isNotEmpty())
 
         vm.fillValidActivity()
         assertTrue(vm.save())
 
+        assertTrue(vm.fieldErrors.isEmpty())
         assertNull(vm.errorMessage)
     }
 

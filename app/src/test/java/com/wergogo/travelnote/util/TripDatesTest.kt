@@ -92,9 +92,9 @@ class TripDatesErrorTest {
 
     @Test
     fun `missing, reversed and malformed dates are reported`() {
-        assertEquals("Dates are required", tripDatesError("", "2025-03-01"))
-        assertEquals("End date cannot be before start date", tripDatesError("2025-03-05", "2025-03-01"))
-        assertEquals("Invalid date format", tripDatesError("03/01/2025", "2025-03-03"))
+        assertEquals("Choose the trip's dates", tripDatesError("", "2025-03-01"))
+        assertEquals("End the trip on or after its first day", tripDatesError("2025-03-05", "2025-03-01"))
+        assertEquals("Choose the trip's dates again", tripDatesError("03/01/2025", "2025-03-03"))
     }
 }
 

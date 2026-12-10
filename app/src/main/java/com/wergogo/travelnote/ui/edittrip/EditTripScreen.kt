@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.ui.components.CoverPicker
+import com.wergogo.travelnote.ui.createtrip.TripField
 import com.wergogo.travelnote.ui.createtrip.TripFormContent
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 
@@ -40,7 +41,7 @@ fun EditTripScreen(
         title = "Edit trip",
         coverId = vm.coverId,
         name = vm.name,
-        onNameChange = { vm.name = it },
+        onNameChange = { vm.name = it; vm.fieldEdited(TripField.NAME) },
         destination = vm.destination,
         onDestinationChange = { vm.destination = it },
         startDate = vm.startDate,
@@ -48,12 +49,13 @@ fun EditTripScreen(
         endDate = vm.endDate,
         onEndDateClick = { showDatePicker = "end" },
         totalBudget = vm.totalBudget,
-        onTotalBudgetChange = { vm.totalBudget = it },
+        onTotalBudgetChange = { vm.totalBudget = it; vm.fieldEdited(TripField.BUDGET) },
         currency = vm.currency,
         onCurrencyChange = { vm.currency = it },
         visibility = vm.visibility,
         onVisibilityChange = { vm.visibility = it },
         errorMessage = vm.errorMessage,
+        fieldErrors = vm.fieldErrors,
         isLoading = vm.isLoading,
         buttonText = "Save changes",
         onSubmit = vm::submit,
@@ -76,6 +78,7 @@ fun EditTripScreen(
                             .toString()  // "yyyy-MM-dd"
                         if (showDatePicker == "start") vm.startDate = formatted
                         else vm.endDate = formatted
+                        vm.fieldEdited(TripField.DATES)
                     }
                     showDatePicker = null
                 }) { Text("OK") }

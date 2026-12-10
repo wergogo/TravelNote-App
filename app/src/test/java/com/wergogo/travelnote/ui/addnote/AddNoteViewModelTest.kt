@@ -36,7 +36,7 @@ class AddNoteViewModelTest {
 
         assertFalse(vm.save())
 
-        assertEquals("Note cannot be empty", vm.errorMessage)
+        assertEquals("Write something first", vm.textError)
         assertEquals(0, days.addNoteCalls)
     }
 

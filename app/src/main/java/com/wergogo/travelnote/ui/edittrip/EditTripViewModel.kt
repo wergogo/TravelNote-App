@@ -8,9 +8,10 @@ import androidx.lifecycle.viewModelScope
 import com.wergogo.travelnote.data.model.TripDraft
 import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.data.repository.TripRepository
+import com.wergogo.travelnote.ui.createtrip.TripField
+import com.wergogo.travelnote.ui.createtrip.tripFieldErrors
 import com.wergogo.travelnote.util.amountInputText
 import com.wergogo.travelnote.util.parseAmount
-import com.wergogo.travelnote.util.tripDatesError
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -28,7 +29,11 @@ class EditTripViewModel(
     var visibility by mutableStateOf(TripVisibility.OPEN)
     var coverId by mutableStateOf("cover_mountains")
     var isLoading by mutableStateOf(false)
+    /** Why saving failed (the connection, the rules); a field's own problem goes in [fieldErrors]. */
     var errorMessage by mutableStateOf<String?>(null)
+    /** What to fix in each field after the last save, shown at that field. */
+    var fieldErrors by mutableStateOf<Map<TripField, String>>(emptyMap())
+        private set
     /** True once [submit] has saved; the screen then closes. */
     var saved by mutableStateOf(false)
         private set
@@ -58,11 +63,15 @@ class EditTripViewModel(
         saveJob = viewModelScope.launch { saved = saveChanges() }
     }
 
+    /** A field's message goes once it's edited. */
+    fun fieldEdited(field: TripField) {
+        if (field in fieldErrors) fieldErrors = fieldErrors - field
+    }
+
     suspend fun saveChanges(): Boolean {
-        if (name.isBlank()) { errorMessage = "Name is required"; return false }
-        tripDatesError(startDate, endDate)?.let { errorMessage = it; return false }
-        val budget = if (totalBudget.isBlank()) 0.0 else parseAmount(totalBudget)
-            ?: run { errorMessage = "Enter a valid budget"; return false }
+        fieldErrors = tripFieldErrors(name, startDate, endDate, totalBudget)
+        if (fieldErrors.isNotEmpty()) return false
+        val budget = if (totalBudget.isBlank()) 0.0 else parseAmount(totalBudget) ?: 0.0
         isLoading = true
         errorMessage = null
         val result = tripRepo.updateTrip(

@@ -2,6 +2,7 @@ package com.wergogo.travelnote.ui.addevent
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,6 +23,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -39,6 +41,8 @@ import com.wergogo.travelnote.ui.components.PayerSelector
 import com.wergogo.travelnote.ui.components.PlaceField
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.eventTypeOptions
+import com.wergogo.travelnote.ui.components.rememberErrorScroll
+import com.wergogo.travelnote.ui.components.supportingError
 import com.wergogo.travelnote.ui.components.widestTextWidth
 import com.wergogo.travelnote.ui.places.PlacePickerDialog
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
@@ -84,28 +88,28 @@ fun AddEventScreen(
         eventType = vm.eventType,
         onEventTypeChange = { vm.eventType = it },
         time = vm.time,
-        onTimeChange = vm::pickTime,
+        onTimeChange = { vm.pickTime(it); vm.fieldEdited(PlanField.TIME) },
         nowChoice = vm.nowChoice,
         timePickerStart = vm.timePickerStart,
         departFrom = vm.departFrom,
-        onDepartFromChange = { vm.departFrom = routeInput(it) },
+        onDepartFromChange = { vm.departFrom = routeInput(it); vm.fieldEdited(PlanField.FROM) },
         arriveAt = vm.arriveAt,
-        onArriveAtChange = { vm.arriveAt = routeInput(it) },
+        onArriveAtChange = { vm.arriveAt = routeInput(it); vm.fieldEdited(PlanField.TO) },
         carrier = vm.carrier,
         onCarrierChange = { vm.carrier = it },
         title = vm.title,
-        onTitleChange = { vm.title = it },
+        onTitleChange = { vm.title = it; vm.fieldEdited(PlanField.TITLE) },
         locationName = vm.locationName,
         placeAddress = vm.placeAddress,
         onChoosePlace = { choosingPlace = true },
         onClearPlace = vm::clearPlace,
         cost = vm.cost,
-        onCostChange = { vm.cost = it },
+        onCostChange = { vm.cost = it; vm.fieldEdited(PlanField.COST) },
         currency = vm.currency,
         arrivalTime = vm.arrivalTime,
-        onArrivalTimeChange = vm::pickArrival,
+        onArrivalTimeChange = { vm.pickArrival(it); vm.fieldEdited(PlanField.ARRIVAL) },
         arrivalPickerStart = vm.arrivalPickerStart,
-        onClearArrival = vm::clearArrival,
+        onClearArrival = { vm.clearArrival(); vm.fieldEdited(PlanField.ARRIVAL) },
         arrivesNextDay = vm.arrivesNextDay,
         onArrivesNextDayChange = { vm.arrivesNextDay = it },
         booking = vm.booking,
@@ -115,6 +119,7 @@ fun AddEventScreen(
         selectedPayerNickname = vm.selectedPayerNickname,
         onPayerSelected = { vm.selectPayer(it) },
         errorMessage = vm.errorMessage,
+        fieldErrors = vm.fieldErrors,
         isLoading = vm.isLoading,
         onSave = vm::submit,
         onBack = onBack
@@ -158,11 +163,16 @@ internal fun AddEventContent(
     selectedPayerNickname: String = "",
     onPayerSelected: (Member) -> Unit = {},
     errorMessage: String?,
+    fieldErrors: Map<PlanField, String> = emptyMap(),
     isLoading: Boolean,
     onSave: () -> Unit,
     onBack: () -> Unit
 ) {
     val use24Hour = LocalUse24HourClock.current
+    // After a save that found problems, scroll to the first one, in the order the form shows them.
+    val errorOrder = if (eventType.isRoute) ROUTE_FIELDS else ACTIVITY_FIELDS
+    val scrollTo = rememberErrorScroll(errorOrder, fieldErrors)
+    fun at(field: PlanField) = scrollTo[field]?.let { Modifier.bringIntoViewRequester(it) } ?: Modifier
     var picking by rememberSaveable { mutableStateOf<TimePick?>(null) }
     when (picking) {
         TimePick.Time -> TimeDialog(
@@ -210,16 +220,20 @@ internal fun AddEventContent(
                     onValueChange = onDepartFromChange,
                     label = { Text("From") },
                     placeholder = { Text(eventType.placeHint) },
+                    isError = PlanField.FROM in fieldErrors,
+                    supportingText = supportingError(fieldErrors[PlanField.FROM]),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().then(at(PlanField.FROM))
                 )
                 OutlinedTextField(
                     value = arriveAt,
                     onValueChange = onArriveAtChange,
                     label = { Text("To") },
                     placeholder = { Text(eventType.placeHint) },
+                    isError = PlanField.TO in fieldErrors,
+                    supportingText = supportingError(fieldErrors[PlanField.TO]),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().then(at(PlanField.TO))
                 )
                 FieldPair(
                     fieldWidth = widestTextWidth(
@@ -231,7 +245,8 @@ internal fun AddEventContent(
                             label = "Departs",
                             value = displayTime(time, use24Hour),
                             onClick = { picking = TimePick.Time },
-                            modifier = modifier
+                            error = fieldErrors[PlanField.TIME],
+                            modifier = modifier.then(at(PlanField.TIME))
                         )
                     },
                     second = { modifier ->
@@ -240,7 +255,8 @@ internal fun AddEventContent(
                             value = displayTime(arrivalTime, use24Hour),
                             onClick = { picking = TimePick.Arrival },
                             optional = true,
-                            modifier = modifier
+                            error = fieldErrors[PlanField.ARRIVAL],
+                            modifier = modifier.then(at(PlanField.ARRIVAL))
                         )
                     }
                 )
@@ -290,7 +306,8 @@ internal fun AddEventContent(
                     label = "Time",
                     value = displayTime(time, use24Hour),
                     onClick = { picking = TimePick.Time },
-                    modifier = Modifier.fillMaxWidth()
+                    error = fieldErrors[PlanField.TIME],
+                    modifier = Modifier.fillMaxWidth().then(at(PlanField.TIME))
                 )
                 TimeChips(
                     time = time,
@@ -302,8 +319,10 @@ internal fun AddEventContent(
                     value = title,
                     onValueChange = onTitleChange,
                     label = { Text("Title") },
+                    isError = PlanField.TITLE in fieldErrors,
+                    supportingText = supportingError(fieldErrors[PlanField.TITLE]),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().then(at(PlanField.TITLE))
                 )
                 // The same place field as an expense's; the picker also takes a typed name.
                 PlaceField(
@@ -320,9 +339,11 @@ internal fun AddEventContent(
                 onValueChange = onCostChange,
                 label = { Text("Cost") },
                 prefix = currencyPrefix(currency).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                isError = PlanField.COST in fieldErrors,
+                supportingText = supportingError(fieldErrors[PlanField.COST]),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().then(at(PlanField.COST))
             )
 
             // 4. Payer selector
@@ -335,7 +356,7 @@ internal fun AddEventContent(
                 )
             }
 
-            // 5. Error message
+            // 5. Why saving failed (a field's own problem shows under that field)
             if (errorMessage != null) {
                 Text(
                     text = errorMessage,
@@ -353,6 +374,10 @@ internal fun AddEventContent(
     }
 }
 
+// The fields in the order each kind of plan shows them, for scrolling to the first problem.
+private val ROUTE_FIELDS = listOf(PlanField.FROM, PlanField.TO, PlanField.TIME, PlanField.ARRIVAL, PlanField.COST)
+private val ACTIVITY_FIELDS = listOf(PlanField.TIME, PlanField.TITLE, PlanField.COST)
+
 /** Which time the dial is open for. */
 private enum class TimePick { Time, Arrival }
 
@@ -369,7 +394,8 @@ private fun TimeField(
     value: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    optional: Boolean = false   // said to TalkBack while it's empty
+    optional: Boolean = false,  // said to TalkBack while it's empty
+    error: String? = null       // what to fix, shown under the field
 ) {
     Box(modifier) {
         OutlinedTextField(
@@ -378,6 +404,8 @@ private fun TimeField(
             readOnly = true,
             label = { Text(label) },
             trailingIcon = { Icon(Icons.Outlined.Schedule, contentDescription = null) },
+            isError = error != null,
+            supportingText = supportingError(error),
             singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
@@ -393,6 +421,7 @@ private fun TimeField(
                 .semantics {
                     contentDescription = if (value.isNotEmpty()) "$label, $value"
                     else if (optional) "$label, optional, not set" else "$label, not set"
+                    if (error != null) error(error)
                 }
         )
     }
@@ -564,6 +593,41 @@ private fun AddEventActivitySmallPhonePreview() {
             onCostChange = {},
             currency = "EUR",
             errorMessage = null,
+            isLoading = false,
+            onSave = {},
+            onBack = {}
+        )
+    }
+}
+
+/** Saved with problems: each shows under its own field. */
+@Preview(showBackground = true)
+@Composable
+private fun AddEventErrorsPreview() {
+    TravelnoteTheme {
+        AddEventContent(
+            isEditMode = false,
+            eventType = EventType.BUS,
+            onEventTypeChange = {},
+            time = "07:45",
+            onTimeChange = {},
+            departFrom = "Cancún",
+            onDepartFromChange = {},
+            arriveAt = "",
+            onArriveAtChange = {},
+            carrier = "",
+            onCarrierChange = {},
+            title = "",
+            onTitleChange = {},
+            locationName = "",
+            cost = "12,5,0",
+            onCostChange = {},
+            currency = "USD",
+            errorMessage = null,
+            fieldErrors = mapOf(
+                PlanField.TO to "Add where it arrives",
+                PlanField.COST to "Enter a cost like 12.50, or leave it empty"
+            ),
             isLoading = false,
             onSave = {},
             onBack = {}

@@ -1,6 +1,8 @@
 package com.wergogo.travelnote.ui.addexpense
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,6 +25,7 @@ import com.wergogo.travelnote.ui.components.PayerSelector
 import com.wergogo.travelnote.ui.components.PlaceField
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.expenseCategoryOptions
+import com.wergogo.travelnote.ui.components.supportingError
 import com.wergogo.travelnote.ui.places.PlacePickerDialog
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.currencyPrefix
@@ -60,7 +63,7 @@ fun AddExpenseSheet(
         category = vm.category,
         onCategoryChange = { vm.category = it },
         amount = vm.amount,
-        onAmountChange = { vm.amount = it },
+        onAmountChange = { vm.amount = it; vm.amountEdited() },
         currency = vm.currency,
         description = vm.description,
         onDescriptionChange = { vm.description = it },
@@ -71,6 +74,7 @@ fun AddExpenseSheet(
         selectedPayerNickname = vm.selectedPayerNickname,
         onPayerSelected = { vm.selectPayer(it) },
         errorMessage = vm.errorMessage,
+        amountError = vm.amountError,
         isLoading = vm.isLoading,
         onChoosePlace = { choosingPlace = true },
         onClearPlace = vm::clearPlace,
@@ -96,12 +100,17 @@ internal fun AddExpenseContent(
     selectedPayerNickname: String = "",
     onPayerSelected: (Member) -> Unit = {},
     errorMessage: String?,
+    amountError: String? = null,
     isLoading: Boolean,
     onChoosePlace: () -> Unit,
     onClearPlace: () -> Unit = {},
     onSave: () -> Unit,
     onBack: () -> Unit
 ) {
+    // After a save that found a problem with the amount, scroll back up to it.
+    val amountInView = remember { BringIntoViewRequester() }
+    LaunchedEffect(amountError) { if (amountError != null) amountInView.bringIntoView() }
+
     Scaffold(
         topBar = {
             AppTopBar(
@@ -132,9 +141,11 @@ internal fun AddExpenseContent(
                 onValueChange = onAmountChange,
                 label = { Text("Amount") },
                 prefix = currencyPrefix(currency).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                isError = amountError != null,
+                supportingText = supportingError(amountError),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(amountInView)
             )
 
             // Description field
@@ -164,7 +175,7 @@ internal fun AddExpenseContent(
                 )
             }
 
-            // Error message
+            // Why saving failed (the amount's own problem shows under it)
             if (errorMessage != null) {
                 Text(
                     text = errorMessage,

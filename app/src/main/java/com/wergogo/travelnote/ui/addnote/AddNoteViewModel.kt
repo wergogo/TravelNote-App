@@ -20,7 +20,11 @@ class AddNoteViewModel(
 
     var text by mutableStateOf("")
     var isLoading by mutableStateOf(false)
+    /** Why saving failed (the connection, the rules); an empty note is [textError]. */
     var errorMessage by mutableStateOf<String?>(null)
+    /** What to fix in the note after the last save, shown under it; null when it's fine. */
+    var textError by mutableStateOf<String?>(null)
+        private set
     /** True once [submit] has saved; the screen then closes. */
     var saved by mutableStateOf(false)
         private set
@@ -48,8 +52,14 @@ class AddNoteViewModel(
         saveJob = viewModelScope.launch { saved = save() }
     }
 
+    /** The note's message goes once it's edited. */
+    fun textEdited() {
+        textError = null
+    }
+
     suspend fun save(): Boolean {
-        if (text.isBlank()) { errorMessage = "Note cannot be empty"; return false }
+        if (text.isBlank()) { textError = "Write something first"; return false }
+        textError = null
         isLoading = true
         errorMessage = null
         val result = dayRepo.addNote(tripId, dateKey, NoteDraft(text.trim(), noteId = editNoteId))

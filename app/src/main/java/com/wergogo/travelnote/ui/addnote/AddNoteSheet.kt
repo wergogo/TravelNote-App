@@ -19,6 +19,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.PrimaryButton
+import com.wergogo.travelnote.ui.components.supportingError
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 
 @Composable
@@ -38,8 +39,9 @@ fun AddNoteSheet(
     AddNoteContent(
         isEditMode = vm.isEditMode,
         text = vm.text,
-        onTextChange = { vm.text = it },
+        onTextChange = { vm.text = it; vm.textEdited() },
         errorMessage = vm.errorMessage,
+        textError = vm.textError,
         isLoading = vm.isLoading,
         onSave = vm::submit,
         onBack = onBack
@@ -56,6 +58,7 @@ internal fun AddNoteContent(
     text: String,
     onTextChange: (String) -> Unit,
     errorMessage: String?,
+    textError: String? = null,
     isLoading: Boolean,
     onSave: () -> Unit,
     onBack: () -> Unit
@@ -89,6 +92,8 @@ internal fun AddNoteContent(
                 label = { Text("Note") },
                 placeholder = { Text("Write a note…") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                isError = textError != null,
+                supportingText = supportingError(textError),
                 minLines = 6,
                 modifier = Modifier
                     .fillMaxWidth()

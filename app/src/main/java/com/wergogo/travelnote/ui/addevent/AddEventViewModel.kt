@@ -16,6 +16,7 @@ import com.wergogo.travelnote.ui.components.label
 import com.wergogo.travelnote.util.amountInputText
 import com.wergogo.travelnote.util.crossesMidnight
 import com.wergogo.travelnote.util.defaultPlanTime
+import com.wergogo.travelnote.util.minutesOfDay
 import com.wergogo.travelnote.util.normalizeTime
 import com.wergogo.travelnote.util.oneHourAfter
 import com.wergogo.travelnote.util.parseAmount
@@ -27,7 +28,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 
-private val TIME_SHAPE = Regex("""\d{1,2}:\d{2}""")
+/** The plan form's fields that can need fixing; each message shows under its own field. */
+enum class PlanField { TIME, ARRIVAL, FROM, TO, TITLE, COST }
 
 class AddEventViewModel(
     private val dayRepo: DayRepository,
@@ -60,7 +62,11 @@ class AddEventViewModel(
     var placeAddress by mutableStateOf("")
         private set
     var isLoading by mutableStateOf(false)
+    /** Why saving failed (the connection, the rules); a field's own problem goes in [fieldErrors]. */
     var errorMessage by mutableStateOf<String?>(null)
+    /** What to fix in each field after the last save, worded as what to do. Empty when all is well. */
+    var fieldErrors by mutableStateOf<Map<PlanField, String>>(emptyMap())
+        private set
     /** True once [submit] has saved the plan; the screen then closes. */
     var saved by mutableStateOf(false)
         private set
@@ -193,27 +199,30 @@ class AddEventViewModel(
         saveJob = viewModelScope.launch { saved = save() }
     }
 
+    /** A field's message goes once it's edited. */
+    fun fieldEdited(field: PlanField) {
+        if (field in fieldErrors) fieldErrors = fieldErrors - field
+    }
+
     suspend fun save(): Boolean {
         val route = eventType.isRoute
         val hasArrival = route && arrivalTime.isNotBlank()
-        if (time.isBlank()) { errorMessage = "Time is required"; return false }
-        timeProblem(time, name = "Time", rangeName = "time")?.let { errorMessage = it; return false }
-        if (hasArrival) {
-            timeProblem(arrivalTime, name = "Arrival", rangeName = "arrival time")
-                ?.let { errorMessage = it; return false }
+        // Every problem at once, each on its own field. The dial only gives valid times, so a bad
+        // one comes from an older version's typed time.
+        fieldErrors = buildMap {
+            if (time.isBlank()) put(PlanField.TIME, "Choose a time")
+            else if (minutesOfDay(time) == null) put(PlanField.TIME, "Choose the time on the clock")
+            if (hasArrival && minutesOfDay(arrivalTime) == null) {
+                put(PlanField.ARRIVAL, "Choose the arrival on the clock, or clear it")
+            }
+            if (route && departFrom.isBlank()) put(PlanField.FROM, "Add where it leaves from")
+            if (route && arriveAt.isBlank()) put(PlanField.TO, "Add where it arrives")
+            if (!route && title.isBlank()) put(PlanField.TITLE, "Add what you're doing")
+            if (cost.isNotBlank() && parseAmount(cost) == null) {
+                put(PlanField.COST, "Enter a cost like 12.50, or leave it empty")
+            }
         }
-        if (cost.isNotBlank() && parseAmount(cost) == null) {
-            errorMessage = "Cost must be a valid number"
-            return false
-        }
-        if (route && (departFrom.isBlank() || arriveAt.isBlank())) {
-            errorMessage = "From and To are required"
-            return false
-        }
-        if (!route && title.isBlank()) {
-            errorMessage = "Title is required for activities"
-            return false
-        }
+        if (fieldErrors.isNotEmpty()) return false
         isLoading = true
         errorMessage = null
 
@@ -255,12 +264,4 @@ class AddEventViewModel(
         return true
     }
 
-    /** Null for a valid "H:mm" or "HH:mm" time, else the message to show. */
-    private fun timeProblem(value: String, name: String, rangeName: String): String? {
-        val text = value.trim()
-        if (!text.matches(TIME_SHAPE)) return "$name must be in HH:mm format (e.g. 09:30)"
-        val (h, m) = text.split(":").map { it.toIntOrNull() ?: -1 }
-        if (h !in 0..23 || m !in 0..59) return "Invalid $rangeName — hours 0-23, minutes 0-59"
-        return null
-    }
 }

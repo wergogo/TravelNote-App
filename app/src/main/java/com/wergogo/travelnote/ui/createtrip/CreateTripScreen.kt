@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,6 +52,8 @@ import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.CoverPicker
 import com.wergogo.travelnote.ui.components.CurrencyPicker
 import com.wergogo.travelnote.ui.components.PrimaryButton
+import com.wergogo.travelnote.ui.components.rememberErrorScroll
+import com.wergogo.travelnote.ui.components.supportingError
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.DefaultImages
 import com.wergogo.travelnote.util.currencyPrefix
@@ -73,7 +76,7 @@ fun CreateTripScreen(
         title = "New trip",
         coverId = vm.coverId,
         name = vm.name,
-        onNameChange = { vm.name = it },
+        onNameChange = { vm.name = it; vm.fieldEdited(TripField.NAME) },
         destination = vm.destination,
         onDestinationChange = { vm.destination = it },
         startDate = vm.startDate,
@@ -81,12 +84,13 @@ fun CreateTripScreen(
         endDate = vm.endDate,
         onEndDateClick = { showDatePicker = "end" },
         totalBudget = vm.totalBudget,
-        onTotalBudgetChange = { vm.totalBudget = it },
+        onTotalBudgetChange = { vm.totalBudget = it; vm.fieldEdited(TripField.BUDGET) },
         currency = vm.currency,
         onCurrencyChange = { vm.currency = it },
         visibility = vm.visibility,
         onVisibilityChange = { vm.visibility = it },
         errorMessage = vm.errorMessage,
+        fieldErrors = vm.fieldErrors,
         isLoading = vm.isLoading,
         buttonText = "Create trip",
         onSubmit = vm::submit,
@@ -109,6 +113,7 @@ fun CreateTripScreen(
                             .toString()  // "yyyy-MM-dd"
                         if (showDatePicker == "start") vm.startDate = formatted
                         else vm.endDate = formatted
+                        vm.fieldEdited(TripField.DATES)
                     }
                     showDatePicker = null
                 }) { Text("OK") }
@@ -150,12 +155,15 @@ internal fun TripFormContent(
     visibility: TripVisibility,
     onVisibilityChange: (TripVisibility) -> Unit,
     errorMessage: String?,
+    fieldErrors: Map<TripField, String> = emptyMap(),
     isLoading: Boolean,
     buttonText: String,
     onSubmit: () -> Unit,
     onCoverClick: () -> Unit,
     onBack: () -> Unit
 ) {
+    // After a try that found problems, scroll to the first one.
+    val scrollTo = rememberErrorScroll(TripField.entries, fieldErrors)
     Scaffold(
         topBar = { AppTopBar(title, onBack = onBack) }
     ) { innerPadding ->
@@ -193,8 +201,10 @@ internal fun TripFormContent(
                 value = name,
                 onValueChange = onNameChange,
                 label = { Text("Trip name") },
+                isError = TripField.NAME in fieldErrors,
+                supportingText = supportingError(fieldErrors[TripField.NAME]),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(scrollTo.getValue(TripField.NAME))
             )
 
             // 3. Destination
@@ -206,14 +216,19 @@ internal fun TripFormContent(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // 4. Date row
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 4. Date row, with its message under both dates
+            val datesError = fieldErrors[TripField.DATES]
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.bringIntoViewRequester(scrollTo.getValue(TripField.DATES))
+            ) {
                 Box(modifier = Modifier.weight(1f)) {
                     OutlinedTextField(
                         value = startDate,
                         onValueChange = {},
                         label = { Text("Start") },
                         readOnly = true,
+                        isError = datesError != null,
                         trailingIcon = {
                             Icon(
                                 imageVector = Icons.Default.CalendarMonth,
@@ -230,6 +245,7 @@ internal fun TripFormContent(
                         onValueChange = {},
                         label = { Text("End") },
                         readOnly = true,
+                        isError = datesError != null,
                         trailingIcon = {
                             Icon(
                                 imageVector = Icons.Default.CalendarMonth,
@@ -242,6 +258,15 @@ internal fun TripFormContent(
                 }
             }
 
+            if (datesError != null) {
+                Text(
+                    datesError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(start = 16.dp)
+                )
+            }
+
             // 5. Budget row: the two fields share the width so "Currency" never wraps
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -250,9 +275,11 @@ internal fun TripFormContent(
                     label = { Text("Budget") },
                     // Follows the currency chosen beside it.
                     prefix = currencyPrefix(currency).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                    isError = TripField.BUDGET in fieldErrors,
+                    supportingText = supportingError(fieldErrors[TripField.BUDGET]),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1.1f)
+                    modifier = Modifier.weight(1.1f).bringIntoViewRequester(scrollTo.getValue(TripField.BUDGET))
                 )
                 CurrencyPicker(
                     currency = currency,
@@ -285,7 +312,7 @@ internal fun TripFormContent(
                 Switch(checked = open, onCheckedChange = null)
             }
 
-            // 7. Error message
+            // 7. Why creating or saving failed (a field's own problem shows at that field)
             if (errorMessage != null) {
                 Text(
                     text = errorMessage,

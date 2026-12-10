@@ -52,7 +52,7 @@ class CreateTripViewModelTest {
 
         assertNull(vm.createTrip())
 
-        assertEquals("Name is required", vm.errorMessage)
+        assertEquals("Give the trip a name", vm.fieldErrors[TripField.NAME])
         assertEquals(0, trips.createCalls)
     }
 
@@ -63,7 +63,7 @@ class CreateTripViewModelTest {
 
         assertNull(vm.createTrip())
 
-        assertEquals("Dates are required", vm.errorMessage)
+        assertEquals("Choose the trip's dates", vm.fieldErrors[TripField.DATES])
         assertEquals(0, trips.createCalls)
     }
 
@@ -74,7 +74,7 @@ class CreateTripViewModelTest {
 
         assertNull(vm.createTrip())
 
-        assertEquals("Dates are required", vm.errorMessage)
+        assertEquals("Choose the trip's dates", vm.fieldErrors[TripField.DATES])
         assertEquals(0, trips.createCalls)
     }
 
@@ -86,7 +86,7 @@ class CreateTripViewModelTest {
 
         assertNull(vm.createTrip())
 
-        assertEquals("End date cannot be before start date", vm.errorMessage)
+        assertEquals("End the trip on or after its first day", vm.fieldErrors[TripField.DATES])
         assertEquals(0, trips.createCalls)
     }
 
@@ -97,7 +97,7 @@ class CreateTripViewModelTest {
 
         assertNull(vm.createTrip())
 
-        assertEquals("Invalid date format", vm.errorMessage)
+        assertEquals("Choose the trip's dates again", vm.fieldErrors[TripField.DATES])
         assertEquals(0, trips.createCalls)
     }
 
@@ -233,7 +233,7 @@ class CreateTripViewModelTest {
 
         assertNull(vm.createTrip())
 
-        assertNotNull(vm.errorMessage)
+        assertEquals("Enter a budget like 2500, or leave it empty", vm.fieldErrors[TripField.BUDGET])
         assertEquals(0, trips.createCalls)
     }
 

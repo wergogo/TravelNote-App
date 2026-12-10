@@ -46,17 +46,17 @@ fun generateDateKeys(startDate: String, endDate: String): List<String> {
     }
 }
 
-/** Validation message for a trip's "yyyy-MM-dd" date range, or null if it's valid. */
+/** What to fix in a trip's "yyyy-MM-dd" date range, worded as what to do; null if it's valid. */
 fun tripDatesError(startDate: String, endDate: String): String? {
-    if (startDate.isBlank() || endDate.isBlank()) return "Dates are required"
+    if (startDate.isBlank() || endDate.isBlank()) return "Choose the trip's dates"
     return try {
         if (LocalDate.parse(endDate).isBefore(LocalDate.parse(startDate))) {
-            "End date cannot be before start date"
+            "End the trip on or after its first day"
         } else {
             null
         }
     } catch (_: DateTimeParseException) {
-        "Invalid date format"
+        "Choose the trip's dates again"
     }
 }
 

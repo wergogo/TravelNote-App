@@ -38,7 +38,11 @@ class AddExpenseViewModel(
     var placeLabel by mutableStateOf("")
     var placeAddress by mutableStateOf("")
     var isLoading by mutableStateOf(false)
+    /** Why saving failed (the connection, the rules); the amount's own problem is [amountError]. */
     var errorMessage by mutableStateOf<String?>(null)
+    /** What to fix in the amount after the last save, shown under it; null when it's fine. */
+    var amountError by mutableStateOf<String?>(null)
+        private set
     /** True once [submit] has saved; the screen then closes. */
     var saved by mutableStateOf(false)
         private set
@@ -126,9 +130,15 @@ class AddExpenseViewModel(
         saveJob = viewModelScope.launch { saved = save() }
     }
 
+    /** The amount's message goes once it's edited. */
+    fun amountEdited() {
+        amountError = null
+    }
+
     suspend fun save(): Boolean {
         val amt = parseAmount(amount)
-        if (amt == null || amt <= 0) { errorMessage = "Enter a valid amount"; return false }
+        if (amt == null || amt <= 0) { amountError = "Enter an amount, like 12.50"; return false }
+        amountError = null
         isLoading = true
         errorMessage = null
 

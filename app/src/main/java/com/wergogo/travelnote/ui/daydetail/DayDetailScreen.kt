@@ -86,6 +86,7 @@ import com.wergogo.travelnote.ui.components.TripUnavailable
 import com.wergogo.travelnote.ui.components.color
 import com.wergogo.travelnote.ui.components.icon
 import com.wergogo.travelnote.ui.components.iconColor
+import com.wergogo.travelnote.ui.theme.SelectedContainer
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.dayLabel
 import com.wergogo.travelnote.util.detail
@@ -445,16 +446,16 @@ private fun TimelineStop(
         Spacer(Modifier.width(10.dp))
         Surface(
             shape = shape,
-            color = MaterialTheme.colorScheme.surface,
+            color = if (isSelected) SelectedContainer else MaterialTheme.colorScheme.surface,
             modifier = Modifier
                 .weight(1f)
                 .padding(bottom = 10.dp)
-                .then(if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
                 .clip(shape)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .semantics { if (selecting) selected = isSelected }
         ) {
             Row(Modifier.padding(start = 14.dp, top = 10.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
+                if (selecting) SelectMark(isSelected, Modifier.padding(end = 10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(event.headline(), style = MaterialTheme.typography.titleSmall)
                     val line = listOf(event.detail(use24Hour), if (event.cost > 0) formatMoney(currency, event.cost) else "")
@@ -465,7 +466,6 @@ private fun TimelineStop(
                     }
                     AuthorTag(event.authorAvatarId, event.authorNickname, event.createdAt)
                 }
-                if (selecting) SelectMark(isSelected, Modifier.padding(start = 8.dp))
             }
         }
     }
@@ -487,7 +487,10 @@ private fun SectionBox(title: String, content: @Composable ColumnScope.() -> Uni
     }
 }
 
-/** A row inside a card that can be tapped, long-pressed and ticked while selecting. */
+/**
+ * A row inside a card that can be tapped, long-pressed and ticked while selecting. Like a plan's
+ * card, it shows its tick on the left and the selected fill.
+ */
 @Composable
 private fun EntryRow(
     selecting: Boolean,
@@ -501,9 +504,10 @@ private fun EntryRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
+            .background(if (isSelected) SelectedContainer else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .semantics { if (selecting) selected = isSelected }
-            .padding(vertical = 4.dp)
+            .padding(start = if (selecting) 8.dp else 0.dp, top = 4.dp, bottom = 4.dp)
     ) {
         if (selecting) {
             SelectMark(isSelected)

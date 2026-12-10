@@ -83,6 +83,7 @@ import com.wergogo.travelnote.data.model.Note
 import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.AuthorTag
 import com.wergogo.travelnote.ui.components.EmptyState
+import com.wergogo.travelnote.ui.components.LoadingBar
 import com.wergogo.travelnote.ui.components.LocalUse24HourClock
 import com.wergogo.travelnote.ui.components.TripUnavailable
 import com.wergogo.travelnote.ui.components.color
@@ -124,6 +125,7 @@ fun DayDetailScreen(
     val notes by vm.notes.collectAsState()
     val tripMissing by vm.tripMissing.collectAsState()
     val deleteMessage by vm.deleteMessage.collectAsState()
+    val loaded by vm.loaded.collectAsState()
 
     DayDetailContent(
         dateKey = dateKey,
@@ -131,6 +133,7 @@ fun DayDetailScreen(
         events = events,
         expenses = expenses,
         notes = notes,
+        loading = !loaded,
         onAddEvent = onAddEvent,
         onEditEvent = onEditEvent,
         onAddExpense = onAddExpense,
@@ -167,6 +170,7 @@ internal fun DayDetailContent(
     onEditExpense: (expenseId: String) -> Unit,
     onAddNote: () -> Unit,
     onDeleteEntries: (List<String>) -> Unit,
+    loading: Boolean = false,
     deleteMessage: String? = null,
     onDeleteMessageShown: () -> Unit = {},
     tripDays: List<String> = emptyList(),
@@ -267,6 +271,11 @@ internal fun DayDetailContent(
         }
         Column(Modifier.padding(innerPadding)) {
             if (tripDays.size > 1 && !selecting) DayChips(days = tripDays, selected = dateKey, onOpenDay = onOpenDay)
+            // Until the day's entries first arrive, show progress, not "Nothing planned yet".
+            if (loading) {
+                LoadingBar()
+                return@Column
+            }
 
             val spending = expenses.filter { it.category != ExpenseCategory.ACCOMMODATION }
             val stays = expenses.filter { it.category == ExpenseCategory.ACCOMMODATION }
@@ -696,6 +705,30 @@ private fun DayDetailLargeFontPreview() {
             onEditExpense = {},
             onAddNote = {},
             onDeleteEntries = {},
+            tripDays = previewDays,
+            onBack = {}
+        )
+    }
+}
+
+/** Before the day's entries arrive: progress, not "Nothing planned yet". */
+@Preview(showBackground = true)
+@Composable
+private fun DayDetailLoadingPreview() {
+    TravelnoteTheme {
+        DayDetailContent(
+            dateKey = "2026-06-23",
+            currency = "USD",
+            events = emptyList(),
+            expenses = emptyList(),
+            notes = emptyList(),
+            onAddEvent = {},
+            onEditEvent = {},
+            onAddExpense = {},
+            onEditExpense = {},
+            onAddNote = {},
+            onDeleteEntries = {},
+            loading = true,
             tripDays = previewDays,
             onBack = {}
         )

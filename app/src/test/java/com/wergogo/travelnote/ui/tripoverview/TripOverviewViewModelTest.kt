@@ -56,6 +56,29 @@ class TripOverviewViewModelTest {
     }
 
     @Test
+    fun `the plans count as loaded only once every day has answered`() = runTest {
+        days.holdBack("t1", "2025-05-02")
+
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertFalse(vm.plansLoaded.value)
+
+        days.setEvents("t1", "2025-05-02", emptyList())
+        days.setExpenses("t1", "2025-05-02", emptyList())
+        advanceUntilIdle()
+        assertTrue(vm.plansLoaded.value)
+    }
+
+    @Test
+    fun `a trip without readable dates has no days to wait for`() = runTest {
+        trips.tripsSource.value = listOf(trip.copy(startDate = "", endDate = ""))
+        val vm = TripOverviewViewModel(auth, trips, days, "t1")
+        advanceUntilIdle()
+
+        assertTrue(vm.plansLoaded.value)
+    }
+
+    @Test
     fun `day total is expenses plus event costs`() = runTest {
         days.setExpenses("t1", "2025-05-01", listOf(Expense(id = "x1", amount = 10.0), Expense(id = "x2", amount = 5.5)))
         days.setEvents("t1", "2025-05-01", listOf(Event(id = "e1", time = "10:00", cost = 20.0)))

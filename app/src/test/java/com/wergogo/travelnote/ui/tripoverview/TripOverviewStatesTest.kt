@@ -1,0 +1,73 @@
+package com.wergogo.travelnote.ui.tripoverview
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import com.wergogo.travelnote.data.model.Trip
+import com.wergogo.travelnote.ui.theme.TravelnoteTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
+
+/** The trip page before its days answer: progress, not "nothing planned" and $0.00. */
+@RunWith(RobolectricTestRunner::class)
+class TripOverviewStatesTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val progress = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+    private val rome = Trip(
+        id = "t1", name = "Rome", destination = "Italy",
+        startDate = "2026-05-01", endDate = "2026-05-03", totalBudget = 900.0, currency = "USD"
+    )
+
+    private fun showTrip(trip: Trip?, plansLoaded: Boolean) {
+        compose.setContent {
+            TravelnoteTheme {
+                TripOverviewContent(
+                    trip = trip,
+                    members = emptyList(),
+                    spent = 0.0,
+                    daySummaries = emptyMap(),
+                    isOwner = true,
+                    today = LocalDate.of(2026, 4, 1),
+                    plansLoaded = plansLoaded,
+                    onDayClick = {},
+                    onEditTrip = {},
+                    onMembersClick = {},
+                    onBack = {}
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `before the trip arrives, the page shows progress`() {
+        showTrip(trip = null, plansLoaded = false)
+
+        compose.onNode(progress).assertExists()
+    }
+
+    @Test
+    fun `before the days answer, the name shows but not the spending or the days`() {
+        showTrip(rome, plansLoaded = false)
+
+        compose.onNodeWithText("Rome").assertExists()
+        compose.onNode(progress).assertExists()
+        compose.onNodeWithText("$0.00").assertDoesNotExist()
+        compose.onNodeWithText("nothing planned", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `once the days answer, the spending and the days show`() {
+        showTrip(rome, plansLoaded = true)
+
+        compose.onNode(progress).assertDoesNotExist()
+        compose.onNodeWithText("$0.00").assertExists()
+        compose.onNodeWithText("nothing planned", substring = true).assertExists()
+    }
+}

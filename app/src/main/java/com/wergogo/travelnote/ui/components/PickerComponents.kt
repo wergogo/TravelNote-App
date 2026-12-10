@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -30,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wergogo.travelnote.util.DefaultImages
 
@@ -154,6 +156,19 @@ fun CoverPicker(
             }
         }
     }
+}
+
+/**
+ * A thin wavy bar while a screen waits for its first data, in place of an empty state that would
+ * say there's nothing there yet.
+ */
+@Composable
+fun LoadingBar(modifier: Modifier = Modifier, sideMargin: Dp = 16.dp) {
+    LinearWavyProgressIndicator(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = sideMargin, vertical = 16.dp)
+    )
 }
 
 /**

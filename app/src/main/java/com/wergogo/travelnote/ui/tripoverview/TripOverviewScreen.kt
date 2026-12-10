@@ -60,7 +60,7 @@ import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.data.model.Trip
 import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.ui.components.AppTopBar
-import com.wergogo.travelnote.ui.components.EmptyState
+import com.wergogo.travelnote.ui.components.LoadingBar
 import com.wergogo.travelnote.ui.components.LocalUse24HourClock
 import com.wergogo.travelnote.ui.components.MemberAvatarRow
 import com.wergogo.travelnote.ui.components.TripUnavailable
@@ -101,6 +101,7 @@ fun TripOverviewScreen(
     val spent by vm.spent.collectAsState()
     val daySummaries by vm.daySummaries.collectAsState()
     val tripMissing by vm.tripMissing.collectAsState()
+    val plansLoaded by vm.plansLoaded.collectAsState()
     val currentUid = vm.currentUserId
     val today = remember { LocalDate.now() }
 
@@ -112,6 +113,7 @@ fun TripOverviewScreen(
         isOwner = currentUid == trip?.ownerId,
         today = today,
         tripMissing = tripMissing,
+        plansLoaded = plansLoaded,
         onDayClick = onDayClick,
         onEditTrip = onEditTrip,
         onMembersClick = onMembersClick,
@@ -125,6 +127,7 @@ fun TripOverviewScreen(
  * A trip's page in design A, with its days as an agenda: one row per day with its plans and times,
  * runs of empty days folded into one line, and today highlighted (the page opens at it). The join
  * code lives on the People page. [onMapClick], when set, adds a Map button under the days.
+ * Until [plansLoaded], a progress bar stands in for the spending and the days.
  */
 @Composable
 internal fun TripOverviewContent(
@@ -135,6 +138,7 @@ internal fun TripOverviewContent(
     isOwner: Boolean,
     today: LocalDate,
     tripMissing: Boolean = false,
+    plansLoaded: Boolean = true,
     onDayClick: (dateKey: String) -> Unit,
     onEditTrip: () -> Unit,
     onMembersClick: () -> Unit,
@@ -168,10 +172,7 @@ internal fun TripOverviewContent(
                 onBackToTrips = onTripGone,
                 modifier = Modifier.padding(innerPadding).fillMaxSize()
             )
-            trip == null -> EmptyState(
-                message = "Loading trip...",
-                modifier = Modifier.padding(innerPadding).fillMaxSize()
-            )
+            trip == null -> LoadingBar(Modifier.padding(innerPadding))
             else -> {
                 val phase = tripPhase(trip.startDate, trip.endDate, today)
                 val todayKey = if (phase is TripPhase.During) today.toString() else null
@@ -183,8 +184,10 @@ internal fun TripOverviewContent(
                     )
                 }
                 val listState = rememberLazyListState()
-                LaunchedEffect(trip.id, todayKey) {
-                    // Open at today. The two items above the agenda are the headline and the spent card.
+                LaunchedEffect(trip.id, todayKey, plansLoaded) {
+                    // Open at today, once the days are known. The two items above the agenda are
+                    // the headline and the spent card.
+                    if (!plansLoaded) return@LaunchedEffect
                     val todayRow = agenda.indexOfFirst { it is ItineraryItem.Day && it.isToday }
                     if (todayRow >= 2) listState.scrollToItem(todayRow + 1)
                 }
@@ -195,6 +198,11 @@ internal fun TripOverviewContent(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     item { TripHeadline(trip, phase) }
+                    // Until every day has answered, progress instead of $0.00 and "nothing planned".
+                    if (!plansLoaded) {
+                        item { LoadingBar(sideMargin = 0.dp) }   // the list has its own margins
+                        return@LazyColumn
+                    }
                     item { SpentCard(trip = trip, spent = spent, members = members) }
                     items(agenda) { entry ->
                         when (entry) {
@@ -503,6 +511,28 @@ private fun TripOverviewLargeFontPreview() {
             daySummaries = cancunPlans,
             isOwner = true,
             today = LocalDate.of(2026, 6, 20),
+            onDayClick = {},
+            onEditTrip = {},
+            onMembersClick = {},
+            onMapClick = {},
+            onBack = {}
+        )
+    }
+}
+
+/** Before the trip's days answer: the name, then progress instead of $0.00 and empty days. */
+@Preview(showBackground = true)
+@Composable
+private fun TripOverviewLoadingPreview() {
+    TravelnoteTheme {
+        TripOverviewContent(
+            trip = cancun,
+            members = previewMembers,
+            spent = 0.0,
+            daySummaries = emptyMap(),
+            isOwner = true,
+            today = LocalDate.of(2026, 6, 20),
+            plansLoaded = false,
             onDayClick = {},
             onEditTrip = {},
             onMembersClick = {},

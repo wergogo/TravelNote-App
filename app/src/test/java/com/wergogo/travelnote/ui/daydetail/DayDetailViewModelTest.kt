@@ -53,6 +53,24 @@ class DayDetailViewModelTest {
     }
 
     @Test
+    fun `the day counts as loaded only once plans, expenses and notes have all answered`() = runTest {
+        days.holdBack("t1", date)
+
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertFalse(vm.loaded.value)
+
+        days.setEvents("t1", date, emptyList())
+        days.setExpenses("t1", date, emptyList())
+        advanceUntilIdle()
+        assertFalse(vm.loaded.value)
+
+        days.setNotes("t1", date, emptyList())
+        advanceUntilIdle()
+        assertTrue(vm.loaded.value)
+    }
+
+    @Test
     fun `events are listed by time of day, not in the order they were added`() = runTest {
         days.setEvents(
             "t1", date,

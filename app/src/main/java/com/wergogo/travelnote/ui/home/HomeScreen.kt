@@ -21,6 +21,7 @@ import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.BottomNavTab
 import com.wergogo.travelnote.ui.components.EmptyState
 import com.wergogo.travelnote.ui.components.PrimaryButton
+import com.wergogo.travelnote.ui.components.SecondaryButton
 import com.wergogo.travelnote.ui.components.TravelNoteBottomNav
 import com.wergogo.travelnote.ui.components.TripCard
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
@@ -107,11 +108,13 @@ internal fun HomeContent(
                     )
                 }
                 trips.isEmpty() -> {
+                    // A new account's first screen: both ways into a trip.
                     EmptyState(
-                        message = "No trips yet",
+                        message = "Plan a trip, or join one with a code from a friend.",
                         modifier = Modifier.align(Alignment.Center),
                         action = {
-                            PrimaryButton("Create a Trip", onCreateTrip)
+                            PrimaryButton("Create a trip", onCreateTrip)
+                            SecondaryButton("Join with a code", onJoinTrip)
                         }
                     )
                 }

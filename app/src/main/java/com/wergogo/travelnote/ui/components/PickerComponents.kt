@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -172,13 +173,14 @@ fun LoadingBar(modifier: Modifier = Modifier, sideMargin: Dp = 16.dp) {
 }
 
 /**
- * Centered empty state: icon resource + one-line message + optional CTA button.
+ * Centered empty state: a short message, then optional buttons ([action]) stacked under it. The
+ * buttons keep the message's side margins, so full-width ones don't touch the screen's edges.
  */
 @Composable
 fun EmptyState(
     message: String,
     modifier: Modifier = Modifier,
-    action: @Composable (() -> Unit)? = null
+    action: @Composable (ColumnScope.() -> Unit)? = null
 ) {
     Column(
         modifier = modifier,
@@ -194,7 +196,11 @@ fun EmptyState(
         )
         if (action != null) {
             Spacer(Modifier.height(16.dp))
-            action()
+            Column(
+                modifier = Modifier.padding(horizontal = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = action
+            )
         }
     }
 }

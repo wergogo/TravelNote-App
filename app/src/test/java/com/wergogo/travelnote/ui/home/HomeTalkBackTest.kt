@@ -13,6 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
 
 /** What TalkBack hears on a trip card: one item, with no extra button and no name read twice. */
 @RunWith(RobolectricTestRunner::class)
@@ -36,17 +37,18 @@ class HomeTalkBackTest {
                     onTripClick = {},
                     onCreateTrip = {},
                     onJoinTrip = {},
-                    onProfileClick = {}
+                    onProfileClick = {},
+                    today = LocalDate.of(2030, 8, 8)
                 )
             }
         }
     }
 
     @Test
-    fun `the status pill is part of the card, not a button of its own`() {
+    fun `the trip's pill is part of its card, not a button of its own`() {
         showHome()
 
-        compose.onNodeWithText("Upcoming").assert(hasText("Tokyo Adventure")).assert(hasClickAction())
+        compose.onNodeWithText("Starts in 7 days").assert(hasText("Tokyo Adventure")).assert(hasClickAction())
     }
 
     @Test

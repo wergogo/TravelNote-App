@@ -2,6 +2,10 @@ package com.wergogo.travelnote.ui.components
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Luggage
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Luggage
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -14,8 +18,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import com.wergogo.travelnote.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,10 +59,11 @@ fun TravelNoteBottomNav(
         NavigationBarItem(
             selected = selected == BottomNavTab.TRIPS,
             onClick = onTripsClick,
+            // A suitcase, filled when chosen (the label below names it).
             icon = {
                 Icon(
-                    painter = painterResource(R.drawable.ic_trips),
-                    contentDescription = null   // the label below names it
+                    if (selected == BottomNavTab.TRIPS) Icons.Filled.Luggage else Icons.Outlined.Luggage,
+                    contentDescription = null
                 )
             },
             label = { Text("Trips") },
@@ -71,7 +74,7 @@ fun TravelNoteBottomNav(
             onClick = onProfileClick,
             icon = {
                 Icon(
-                    painter = painterResource(R.drawable.ic_profile),
+                    if (selected == BottomNavTab.PROFILE) Icons.Filled.Person else Icons.Outlined.Person,
                     contentDescription = null
                 )
             },

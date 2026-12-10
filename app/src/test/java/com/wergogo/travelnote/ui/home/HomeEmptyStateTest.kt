@@ -1,6 +1,9 @@
 package com.wergogo.travelnote.ui.home
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -46,10 +49,14 @@ class HomeEmptyStateTest {
         showHome()
 
         compose.onNodeWithText("Create a trip").performClick()
-        compose.onNodeWithText("Join with a code").performClick()
+        compose.onNodeWithContentDescription("New trip").performClick()
+        // Joining is offered in the empty state and in the top bar.
+        compose.onAllNodesWithText("Join with a code").assertCountEquals(2)
+        compose.onAllNodesWithText("Join with a code")[0].performClick()
+        compose.onAllNodesWithText("Join with a code")[1].performClick()
 
-        assertEquals(1, created)
-        assertEquals(1, joined)
+        assertEquals(2, created)
+        assertEquals(2, joined)
     }
 
     @Test

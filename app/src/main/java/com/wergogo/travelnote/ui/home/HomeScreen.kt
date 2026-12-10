@@ -5,7 +5,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +24,7 @@ import com.wergogo.travelnote.ui.components.SecondaryButton
 import com.wergogo.travelnote.ui.components.TravelNoteBottomNav
 import com.wergogo.travelnote.ui.components.TripCard
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
+import java.time.LocalDate
 
 @Composable
 fun HomeScreen(
@@ -53,6 +53,10 @@ fun HomeScreen(
     )
 }
 
+/**
+ * The trip list. Planning a trip is the main action, so it's the coral floating button; joining
+ * with a friend's code sits in the top bar. [today] is a parameter for previews and tests.
+ */
 @Composable
 internal fun HomeContent(
     trips: List<Trip>,
@@ -62,16 +66,15 @@ internal fun HomeContent(
     onTripClick: (String) -> Unit,
     onCreateTrip: () -> Unit,
     onJoinTrip: () -> Unit,
-    onProfileClick: () -> Unit
+    onProfileClick: () -> Unit,
+    today: LocalDate = LocalDate.now()
 ) {
     var selectedTab by remember { mutableStateOf(BottomNavTab.TRIPS) }
 
     Scaffold(
         topBar = {
-            AppTopBar(title = "My Trips", actions = {
-                IconButton(onClick = onCreateTrip) {
-                    Icon(Icons.Default.Add, contentDescription = "New trip")
-                }
+            AppTopBar(title = "My trips", actions = {
+                TextButton(onClick = onJoinTrip) { Text("Join with a code") }
             })
         },
         bottomBar = {
@@ -82,10 +85,13 @@ internal fun HomeContent(
             )
         },
         floatingActionButton = {
+            // Material hides an extended button's text from TalkBack, so the icon carries the name.
             ExtendedFloatingActionButton(
-                text = { Text("Join Trip") },
-                icon = { Icon(Icons.Default.GroupAdd, contentDescription = null) },
-                onClick = onJoinTrip
+                text = { Text("New trip") },
+                icon = { Icon(Icons.Default.Add, contentDescription = "New trip") },
+                onClick = onCreateTrip,
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary
             )
         }
     ) { innerPadding ->
@@ -121,7 +127,8 @@ internal fun HomeContent(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        // Room at the bottom so the last card can scroll above the floating button.
+                        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 88.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         // The list below may be out of date: say so and offer a retry.
@@ -131,7 +138,8 @@ internal fun HomeContent(
                         items(trips) { trip ->
                             TripCard(
                                 trip = trip,
-                                onClick = { onTripClick(trip.id) }
+                                onClick = { onTripClick(trip.id) },
+                                today = today
                             )
                         }
                     }
@@ -204,7 +212,8 @@ private fun HomeScreenWithTripsPreview() {
             onTripClick = {},
             onCreateTrip = {},
             onJoinTrip = {},
-            onProfileClick = {}
+            onProfileClick = {},
+            today = LocalDate.of(2026, 7, 5)
         )
     }
 }

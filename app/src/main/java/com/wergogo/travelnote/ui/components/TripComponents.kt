@@ -37,21 +37,30 @@ import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.ui.theme.Success
 import com.wergogo.travelnote.ui.theme.Warning
 import com.wergogo.travelnote.util.DefaultImages
+import com.wergogo.travelnote.util.TripPhase
 import com.wergogo.travelnote.util.formatMoney
 import com.wergogo.travelnote.util.tripDateRangeLabel
+import com.wergogo.travelnote.util.tripPhase
+import com.wergogo.travelnote.util.tripPhaseLabel
 import java.time.LocalDate
 
-/** A card showing trip cover image, name, date range, member avatars, and status pill. */
+/**
+ * A trip on Home: its cover, name, "destination · dates", where today falls (the same pill as on
+ * the trip's page) and how many are going. [today] is a parameter for previews and tests.
+ */
 @Composable
 fun TripCard(
     trip: Trip,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    today: LocalDate = LocalDate.now()
 ) {
     Card(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
+        // White, like the trip page's day rows.
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column {
@@ -64,67 +73,49 @@ fun TripCard(
                     .height(120.dp),
                 contentScale = ContentScale.Crop
             )
-            Column(Modifier.padding(12.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = trip.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TripStatusPill(trip)
-                }
-                Spacer(Modifier.height(4.dp))
+            Column(Modifier.padding(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 14.dp)) {
+                Text(text = trip.name, style = MaterialTheme.typography.titleMedium)
+                val dates = tripDateRangeLabel(trip.startDate, trip.endDate)
                 Text(
-                    text = tripDateRangeLabel(trip.startDate, trip.endDate),
-                    style = MaterialTheme.typography.bodySmall,
+                    text = if (trip.destination.isBlank()) dates else "${trip.destination} · $dates",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(8.dp))
-                if (trip.memberIds.isNotEmpty()) {
-                    Text(
-                        text = "${trip.memberIds.size} member${if (trip.memberIds.size != 1) "s" else ""}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tripPhase(trip.startDate, trip.endDate, today)?.let { TripPhasePill(it) }
+                    Spacer(Modifier.weight(1f))
+                    if (trip.memberIds.isNotEmpty()) {
+                        Text(
+                            text = "${trip.memberIds.size} member${if (trip.memberIds.size != 1) "s" else ""}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+/**
+ * Where today falls against a trip's dates: "Day 5 of 12" in teal, "Starts in 7 days" in light
+ * coral, "Ended Aug 17" in sand. A plain label, not a chip, and its words keep 4.5:1 or more.
+ */
 @Composable
-private fun TripStatusPill(trip: Trip) {
-    val today = LocalDate.now()
-    val label = try {
-        val start = LocalDate.parse(trip.startDate)
-        val end = LocalDate.parse(trip.endDate)
-        when {
-            today.isBefore(start) -> "Upcoming"
-            today.isAfter(end) -> "Past"
-            else -> "Active"
-        }
-    } catch (e: Exception) { "—" }
-
-    val color = when (label) {
-        "Active" -> Success
-        "Past" -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.primary
+fun TripPhasePill(phase: TripPhase, modifier: Modifier = Modifier) {
+    val (container, content) = when (phase) {
+        is TripPhase.During -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
+        is TripPhase.Before -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        is TripPhase.After -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    // A plain label, not a chip: a chip is announced as a button, and this one did nothing. The
-    // status colour tints it; the word stays dark so it can be read.
-    Surface(
-        color = color.copy(alpha = 0.12f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = MaterialTheme.shapes.small
-    ) {
+    Surface(color = container, contentColor = content, shape = CircleShape, modifier = modifier) {
         Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            tripPhaseLabel(phase),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }

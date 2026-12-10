@@ -10,7 +10,8 @@ val OnPrimaryContainer = Color(0xFF00201F)
 
 // Secondary — warm coral (used for FAB, CTAs, spend accent)
 val Secondary = Color(0xFFE76F51)
-val OnSecondary = Color(0xFFFFFFFF)
+// Dark brown on coral (5.5:1): white on coral is 3.1:1, too faint for words.
+val OnSecondary = Color(0xFF3B0A00)
 
 // Secondary container — light coral, for selected chips and tonal buttons
 val SecondaryContainer = Color(0xFFFFDBD1)

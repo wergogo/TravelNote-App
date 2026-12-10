@@ -63,6 +63,7 @@ import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.LoadingBar
 import com.wergogo.travelnote.ui.components.LocalUse24HourClock
 import com.wergogo.travelnote.ui.components.MemberAvatarRow
+import com.wergogo.travelnote.ui.components.TripPhasePill
 import com.wergogo.travelnote.ui.components.TripUnavailable
 import com.wergogo.travelnote.ui.components.icon
 import com.wergogo.travelnote.ui.components.iconColor
@@ -78,7 +79,6 @@ import com.wergogo.travelnote.util.generateDateKeys
 import com.wergogo.travelnote.util.headline
 import com.wergogo.travelnote.util.tripDateRangeLabel
 import com.wergogo.travelnote.util.tripPhase
-import com.wergogo.travelnote.util.tripPhaseLabel
 import com.wergogo.travelnote.util.weekdayLabel
 import java.time.LocalDate
 
@@ -235,21 +235,7 @@ private fun TripHeadline(trip: Trip, phase: TripPhase?) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        if (phase != null) {
-            val (container, content) = when (phase) {
-                is TripPhase.During -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
-                // Light coral with dark words: white on full coral is too faint to read.
-                is TripPhase.Before -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-                is TripPhase.After -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            Surface(color = container, contentColor = content, shape = CircleShape, modifier = Modifier.padding(top = 8.dp)) {
-                Text(
-                    tripPhaseLabel(phase),
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
-        }
+        if (phase != null) TripPhasePill(phase, Modifier.padding(top = 8.dp))
     }
 }
 

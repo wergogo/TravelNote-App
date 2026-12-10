@@ -6,21 +6,27 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,7 +39,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -52,6 +63,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.data.model.Place
+import com.wergogo.travelnote.ui.map.TravelMap
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.LocationHelper
 import com.wergogo.travelnote.util.LocationHelper.LOCATION_PERMISSIONS
@@ -87,7 +99,16 @@ fun PlacePickerDialog(onPick: (Place) -> Unit, onDismiss: () -> Unit) {
         if (granted) locate(context, vm) else permissionLauncher.launch(LOCATION_PERMISSIONS)
     }
 
+    var onMap by rememberSaveable { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        if (onMap) {
+            MapPickContent(
+                start = vm.lastPosition,
+                onBack = { onMap = false },
+                onUse = { lat, lng -> scope.launch { onPick(vm.placeAt(lat, lng)) } }
+            )
+            return@Dialog
+        }
         PlacePickerContent(
             query = vm.query,
             onQueryChange = vm::onQueryChange,
@@ -98,6 +119,7 @@ fun PlacePickerDialog(onPick: (Place) -> Unit, onDismiss: () -> Unit) {
             message = vm.message,
             positionPlace = vm.positionPlace(),
             onPick = onPick,
+            onPickOnMap = { onMap = true },
             onDismiss = onDismiss
         )
     }
@@ -121,6 +143,7 @@ internal fun PlacePickerContent(
     message: String?,
     positionPlace: Place?,
     onPick: (Place) -> Unit,
+    onPickOnMap: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     Scaffold(
@@ -161,6 +184,9 @@ internal fun PlacePickerContent(
                     PlaceRow(Icons.Default.MyLocation, "My position", positionPlace.name) { onPick(positionPlace) }
                 }
             }
+            if (showingNearby) {
+                item { PlaceRow(Icons.Default.Map, "Pick on the map", "Move the map under the pin", onClick = onPickOnMap) }
+            }
             if (canSearch) {
                 item {
                     Text(
@@ -194,6 +220,48 @@ private fun PlaceRow(icon: ImageVector, title: String, detail: String, onClick: 
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (detail.isNotBlank()) {
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** A full-screen map with a pin fixed in the middle: move the map under it, then use that spot. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MapPickContent(start: Pair<Double, Double>?, onBack: () -> Unit, onUse: (lat: Double, lng: Double) -> Unit) {
+    var center by remember { mutableStateOf(start) }
+    var finding by remember { mutableStateOf(false) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Pick on the map") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to the list") }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+            )
+        }
+    ) { innerPadding ->
+        Box(Modifier.padding(innerPadding).fillMaxSize()) {
+            TravelMap(
+                pins = emptyList(),
+                start = start,
+                onCenterChange = { lat, lng -> center = lat to lng },
+                modifier = Modifier.fillMaxSize()
+            )
+            // The pin's tip marks the centre of the map.
+            Icon(
+                Icons.Default.Place,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.align(Alignment.Center).offset(y = (-22).dp).size(44.dp)
+            )
+            Button(
+                onClick = { center?.let { finding = true; onUse(it.first, it.second) } },
+                enabled = center != null && !finding,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp)
+            ) {
+                Text(if (finding) "Finding the address…" else "Use this spot")
             }
         }
     }

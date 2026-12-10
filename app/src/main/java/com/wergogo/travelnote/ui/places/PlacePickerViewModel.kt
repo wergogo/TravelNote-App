@@ -65,6 +65,16 @@ class PlacePickerViewModel(private val search: PlaceSearch) : ViewModel() {
         }
     }
 
+    /** The phone's position, once known, so the map can open there. */
+    val lastPosition: Pair<Double, Double>? get() = position
+
+    /** A place for a pin dropped on the map: the address there, kept at the pin's own position. */
+    suspend fun placeAt(lat: Double, lng: Double): Place {
+        val address = if (canSearch) search.addressAt(lat, lng).getOrNull() else null
+        return address?.copy(lat = lat, lng = lng, distanceMeters = null)
+            ?: Place(name = coordinatesLabel(lat, lng), address = "", lat = lat, lng = lng)
+    }
+
     /** The phone's position as a place named by its coordinates, for when no names are available. */
     fun positionPlace(): Place? = position?.let { (lat, lng) ->
         Place(name = coordinatesLabel(lat, lng), address = "", lat = lat, lng = lng)

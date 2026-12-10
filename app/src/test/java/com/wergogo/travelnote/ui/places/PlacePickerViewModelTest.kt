@@ -103,6 +103,25 @@ class PlacePickerViewModelTest {
     }
 
     @Test
+    fun `a dropped pin is named by the address there, at the pin's own position`() = runTest {
+        search.addressResult = Result.success(Place(name = "5 Rue Soufflot", address = "75005 Paris", lat = 48.84621, lng = 2.34639))
+        val vm = PlacePickerViewModel(search)
+
+        val place = vm.placeAt(48.8462, 2.3464)
+
+        assertEquals(Place(name = "5 Rue Soufflot", address = "75005 Paris", lat = 48.8462, lng = 2.3464), place)
+    }
+
+    @Test
+    fun `a dropped pin without an address is named by its coordinates`() = runTest {
+        search.addressResult = Result.failure(IOException("offline"))
+        assertEquals("48.8462, 2.3464", PlacePickerViewModel(search).placeAt(48.8462, 2.3464).name)
+
+        val offline = PlacePickerViewModel(FakePlaceSearch(isAvailable = false))
+        assertEquals(Place(name = "48.8462, 2.3464", address = "", lat = 48.8462, lng = 2.3464), offline.placeAt(48.8462, 2.3464))
+    }
+
+    @Test
     fun `there is no position place before the position is known`() = runTest {
         assertNull(PlacePickerViewModel(search).positionPlace())
     }

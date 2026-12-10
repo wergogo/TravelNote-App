@@ -37,6 +37,8 @@ android {
             // R8: removes unused code/resources and obfuscates (keep the mapping file per release).
             isMinifyEnabled = true
             isShrinkResources = true
+            // MapLibre ships native code for four CPU types; phones need only these two.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -109,6 +111,9 @@ dependencies {
 
     // Location
     implementation(libs.play.services.location)
+
+    // Maps: MapLibre with OpenFreeMap tiles (free, no key)
+    implementation(libs.maplibre.android)
 
     // Test
     testImplementation(libs.kotlinx.coroutines.test)

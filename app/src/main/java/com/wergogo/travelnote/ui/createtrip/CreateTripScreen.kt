@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import com.wergogo.travelnote.ui.components.FieldChrome
 import com.wergogo.travelnote.ui.components.FieldPair
+import com.wergogo.travelnote.ui.components.FormSaveBar
 import com.wergogo.travelnote.ui.components.widestTextWidth
 import com.wergogo.travelnote.util.tripFieldDate
 import java.time.LocalDate
@@ -165,7 +166,9 @@ internal fun TripFormContent(
     // After a try that found problems, scroll to the first one.
     val scrollTo = rememberErrorScroll(TripField.entries, fieldErrors)
     Scaffold(
-        topBar = { AppTopBar(title, onBack = onBack) }
+        topBar = { AppTopBar(title, onBack = onBack) },
+        // Create or Save stays in reach under the form, above the keyboard.
+        bottomBar = { FormSaveBar(buttonText, onSubmit, enabled = !isLoading, errorMessage = errorMessage) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -294,22 +297,6 @@ internal fun TripFormContent(
                 }
                 Switch(checked = open, onCheckedChange = null)
             }
-
-            // 7. Why creating or saving failed (a field's own problem shows at that field)
-            if (errorMessage != null) {
-                Text(
-                    text = errorMessage,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            // 8. Submit button
-            PrimaryButton(
-                text = buttonText,
-                enabled = !isLoading,
-                onClick = onSubmit
-            )
         }
     }
 }

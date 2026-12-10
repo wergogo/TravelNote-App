@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.ui.components.AppTopBar
+import com.wergogo.travelnote.ui.components.FormSaveBar
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.supportingError
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
@@ -73,7 +74,9 @@ internal fun AddNoteContent(
     LaunchedEffect(Unit) { focus.requestFocus() }
 
     Scaffold(
-        topBar = { AppTopBar(if (isEditMode) "Edit note" else "New note", onBack = onBack) }
+        topBar = { AppTopBar(if (isEditMode) "Edit note" else "New note", onBack = onBack) },
+        // Save stays in reach under the note, above the keyboard.
+        bottomBar = { FormSaveBar("Save note", onSave, enabled = !isLoading, errorMessage = errorMessage) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -98,20 +101,6 @@ internal fun AddNoteContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focus)
-            )
-
-            if (errorMessage != null) {
-                Text(
-                    text = errorMessage,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            PrimaryButton(
-                text = "Save note",
-                enabled = !isLoading,
-                onClick = onSave
             )
         }
     }

@@ -75,7 +75,7 @@ class AddEventTimeFieldTest {
         showForm(EventType.ACTIVITY, time = "14:30")
 
         compose.onNodeWithText("Now").assertIsSelected()
-        compose.onNodeWithText("19:00").performClick()
+        compose.onNodeWithText("19:00").performScrollTo().performClick()
 
         assertEquals("19:00", pickedTime)
     }
@@ -96,7 +96,7 @@ class AddEventTimeFieldTest {
         showForm(EventType.ACTIVITY, time = "08:10", use24Hour = false)
 
         compose.onNodeWithContentDescription("Time, 8:10 AM").assertExists()
-        compose.onNodeWithText("7 PM").performClick()
+        compose.onNodeWithText("7 PM").performScrollTo().performClick()
 
         assertEquals("19:00", pickedTime)
     }

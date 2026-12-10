@@ -20,6 +20,7 @@ import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.data.model.ExpenseCategory
 import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.ui.components.AppTopBar
+import com.wergogo.travelnote.ui.components.FormSaveBar
 import com.wergogo.travelnote.ui.components.OptionGrid
 import com.wergogo.travelnote.ui.components.PayerSelector
 import com.wergogo.travelnote.ui.components.PlaceField
@@ -117,6 +118,10 @@ internal fun AddExpenseContent(
                 if (isEditMode) "Edit expense" else "New expense",
                 onBack = onBack
             )
+        },
+        // Save stays in reach under the form, above the keyboard.
+        bottomBar = {
+            FormSaveBar(if (isEditMode) "Save" else "Add expense", onSave, enabled = !isLoading, errorMessage = errorMessage)
         }
     ) { innerPadding ->
         Column(
@@ -174,22 +179,6 @@ internal fun AddExpenseContent(
                     onPayerSelected = onPayerSelected
                 )
             }
-
-            // Why saving failed (the amount's own problem shows under it)
-            if (errorMessage != null) {
-                Text(
-                    text = errorMessage,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            // Save button
-            PrimaryButton(
-                text = if (isEditMode) "Save" else "Add expense",
-                enabled = !isLoading,
-                onClick = onSave
-            )
         }
     }
 }

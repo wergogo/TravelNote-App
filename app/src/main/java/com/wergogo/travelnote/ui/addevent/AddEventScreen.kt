@@ -35,6 +35,7 @@ import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.FieldChrome
 import com.wergogo.travelnote.ui.components.FieldPair
+import com.wergogo.travelnote.ui.components.FormSaveBar
 import com.wergogo.travelnote.ui.components.LocalUse24HourClock
 import com.wergogo.travelnote.ui.components.OptionGrid
 import com.wergogo.travelnote.ui.components.PayerSelector
@@ -195,7 +196,9 @@ internal fun AddEventContent(
                 title = if (isEditMode) "Edit plan" else "New plan",
                 onBack = onBack
             )
-        }
+        },
+        // Save stays in reach under the form, above the keyboard.
+        bottomBar = { FormSaveBar("Save plan", onSave, enabled = !isLoading, errorMessage = errorMessage) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -355,21 +358,6 @@ internal fun AddEventContent(
                     onPayerSelected = onPayerSelected
                 )
             }
-
-            // 5. Why saving failed (a field's own problem shows under that field)
-            if (errorMessage != null) {
-                Text(
-                    text = errorMessage,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-
-            // 6. Save button
-            PrimaryButton(
-                text = "Save plan",
-                enabled = !isLoading,
-                onClick = onSave
-            )
         }
     }
 }

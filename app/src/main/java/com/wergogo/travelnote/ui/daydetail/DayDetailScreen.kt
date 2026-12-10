@@ -66,6 +66,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -86,11 +88,13 @@ import com.wergogo.travelnote.ui.components.TripUnavailable
 import com.wergogo.travelnote.ui.components.color
 import com.wergogo.travelnote.ui.components.icon
 import com.wergogo.travelnote.ui.components.iconColor
+import com.wergogo.travelnote.ui.components.label
 import com.wergogo.travelnote.ui.components.widestTextWidth
 import com.wergogo.travelnote.ui.theme.SelectedContainer
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.dayLabel
 import com.wergogo.travelnote.util.detail
+import com.wergogo.travelnote.util.displayTime
 import com.wergogo.travelnote.util.displayTimeParts
 import com.wergogo.travelnote.util.formatMoney
 import com.wergogo.travelnote.util.generateDateKeys
@@ -431,7 +435,8 @@ private fun TimelineStop(
             widestTextWidth(if (use24Hour) RAIL_TIMES_24H else RAIL_TIMES_12H, clockStyle),
             widestTextWidth(listOf("AM", "PM"), periodStyle)
         ) + 8.dp
-        Column(Modifier.width(railWidth).padding(top = 16.dp)) {
+        // The rail and the dot are read as part of the card (stopDescription), not on their own.
+        Column(Modifier.width(railWidth).padding(top = 16.dp).clearAndSetSemantics { }) {
             Text(clock, style = clockStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
             if (period.isNotEmpty()) {
                 Text(period, style = periodStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
@@ -439,7 +444,7 @@ private fun TimelineStop(
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.width(32.dp).fillMaxHeight()
+            modifier = Modifier.width(32.dp).fillMaxHeight().clearAndSetSemantics { }
         ) {
             Spacer(Modifier.height(10.dp))
             Box(
@@ -449,13 +454,16 @@ private fun TimelineStop(
                     .background(event.type.color.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(event.type.icon, contentDescription = event.type.name, tint = event.type.iconColor, modifier = Modifier.size(18.dp))
+                Icon(event.type.icon, contentDescription = null, tint = event.type.iconColor, modifier = Modifier.size(18.dp))
             }
             if (!isLast) {
                 Box(Modifier.width(2.dp).weight(1f).background(MaterialTheme.colorScheme.outlineVariant))
             }
         }
         Spacer(Modifier.width(10.dp))
+        // TalkBack reads the whole stop as one item: "11:00 AM, Bus, Cancún to Tulum, ADO 1203,
+        // arrives 1:10 PM, $12.00, paid by Alice".
+        val description = stopDescription(event, currency, use24Hour)
         Surface(
             shape = shape,
             color = if (isSelected) SelectedContainer else MaterialTheme.colorScheme.surface,
@@ -464,7 +472,10 @@ private fun TimelineStop(
                 .padding(bottom = 10.dp)
                 .clip(shape)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .semantics { if (selecting) selected = isSelected }
+                .clearAndSetSemantics {
+                    contentDescription = description
+                    if (selecting) selected = isSelected
+                }
         ) {
             Row(Modifier.padding(start = 14.dp, top = 10.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
                 if (selecting) SelectMark(isSelected, Modifier.padding(end = 10.dp))
@@ -481,6 +492,23 @@ private fun TimelineStop(
             }
         }
     }
+}
+
+/**
+ * A plan as one spoken line: its time, type, what it is, the details, the cost and who paid
+ * (who added it, for a free plan). Arrows and dots are left to the screen.
+ */
+internal fun stopDescription(event: Event, currency: String, use24Hour: Boolean): String {
+    val what = if (event.type.isRoute) "${event.departFrom} to ${event.arriveAt}" else event.title
+    val who = event.authorNickname.takeIf { it.isNotBlank() }?.let { if (event.cost > 0) "paid by $it" else "by $it" }
+    return listOf(
+        displayTime(event.time, use24Hour),
+        event.type.label,
+        what,
+        event.detail(use24Hour).replace(" · ", ", "),
+        if (event.cost > 0) formatMoney(currency, event.cost) else "",
+        who.orEmpty()
+    ).filter { it.isNotBlank() }.joinToString(", ")
 }
 
 /** A white card with a title, for Spent today, Stay and Notes. */

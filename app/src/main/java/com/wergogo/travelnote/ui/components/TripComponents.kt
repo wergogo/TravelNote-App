@@ -20,8 +20,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -56,10 +55,10 @@ fun TripCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column {
-            // Cover image
+            // Cover image: decoration, as the trip's name is printed below it.
             Image(
                 painter = painterResource(DefaultImages.cover(trip.coverId)),
-                contentDescription = trip.name,
+                contentDescription = null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(120.dp),
@@ -115,15 +114,19 @@ private fun TripStatusPill(trip: Trip) {
         "Past" -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.primary
     }
-    // The status colour tints the pill; the word stays dark so it can be read.
-    SuggestionChip(
-        onClick = {},
-        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-        colors = SuggestionChipDefaults.suggestionChipColors(
-            containerColor = color.copy(alpha = 0.12f),
-            labelColor = MaterialTheme.colorScheme.onSurface
+    // A plain label, not a chip: a chip is announced as a button, and this one did nothing. The
+    // status colour tints it; the word stays dark so it can be read.
+    Surface(
+        color = color.copy(alpha = 0.12f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = MaterialTheme.shapes.small
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
         )
-    )
+    }
 }
 
 /** Overlapping circular avatar row for trip member display. */

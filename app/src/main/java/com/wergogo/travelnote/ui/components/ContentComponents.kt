@@ -38,9 +38,10 @@ fun AuthorTag(
     modifier: Modifier = Modifier
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        // The name is printed beside it, so TalkBack shouldn't read it twice.
         Image(
             painter = painterResource(DefaultImages.avatar(avatarId)),
-            contentDescription = nickname,
+            contentDescription = null,
             modifier = Modifier
                 .size(20.dp)
                 .clip(CircleShape),

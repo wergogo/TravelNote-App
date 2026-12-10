@@ -60,7 +60,7 @@ fun TravelNoteBottomNav(
             icon = {
                 Icon(
                     painter = painterResource(R.drawable.ic_trips),
-                    contentDescription = "Trips"
+                    contentDescription = null   // the label below names it
                 )
             },
             label = { Text("Trips") },
@@ -72,7 +72,7 @@ fun TravelNoteBottomNav(
             icon = {
                 Icon(
                     painter = painterResource(R.drawable.ic_profile),
-                    contentDescription = "Profile"
+                    contentDescription = null
                 )
             },
             label = { Text("Profile") },

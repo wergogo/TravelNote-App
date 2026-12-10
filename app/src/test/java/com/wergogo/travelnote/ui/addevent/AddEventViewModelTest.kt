@@ -9,6 +9,7 @@ import com.wergogo.travelnote.data.model.EventDraft
 import com.wergogo.travelnote.data.model.EventType
 import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.data.model.Place
+import com.wergogo.travelnote.data.model.Trip
 import com.wergogo.travelnote.repository.FakeAuthRepository
 import com.wergogo.travelnote.repository.FakeDayRepository
 import com.wergogo.travelnote.repository.FakeTripRepository
@@ -65,6 +66,16 @@ class AddEventViewModelTest {
         time = "08:10"
         departFrom = "Paris Gare de Lyon"
         arriveAt = "Lyon Part-Dieu"
+    }
+
+    @Test
+    fun `the money field follows the trip's currency`() = runTest {
+        trips.tripsSource.value = listOf(Trip(id = "t1", currency = "EUR"))
+
+        val vm = addViewModel()
+        advanceUntilIdle()
+
+        assertEquals("EUR", vm.currency)
     }
 
     // ---- validation ----

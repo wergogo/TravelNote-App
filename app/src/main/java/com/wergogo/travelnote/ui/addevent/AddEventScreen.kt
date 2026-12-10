@@ -39,6 +39,7 @@ import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.eventTypeOptions
 import com.wergogo.travelnote.ui.places.PlacePickerDialog
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
+import com.wergogo.travelnote.util.currencyPrefix
 import com.wergogo.travelnote.util.displayTime
 import com.wergogo.travelnote.util.displayTimeParts
 import com.wergogo.travelnote.util.minutesOfDay
@@ -97,6 +98,7 @@ fun AddEventScreen(
         onClearPlace = vm::clearPlace,
         cost = vm.cost,
         onCostChange = { vm.cost = it },
+        currency = vm.currency,
         arrivalTime = vm.arrivalTime,
         onArrivalTimeChange = vm::pickArrival,
         arrivalPickerStart = vm.arrivalPickerStart,
@@ -139,6 +141,7 @@ internal fun AddEventContent(
     onClearPlace: () -> Unit = {},
     cost: String,
     onCostChange: (String) -> Unit,
+    currency: String = "",               // the trip's, for the cost field's symbol
     arrivalTime: String = "",
     onArrivalTimeChange: (String) -> Unit = {},
     arrivalPickerStart: String = arrivalTime,
@@ -301,6 +304,7 @@ internal fun AddEventContent(
                 value = cost,
                 onValueChange = onCostChange,
                 label = { Text("Cost") },
+                prefix = currencyPrefix(currency).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -495,6 +499,7 @@ private fun AddEventActivityPreview() {
             locationName = "Champ de Mars, Paris",
             cost = "25.00",
             onCostChange = {},
+            currency = "EUR",
             members = listOf(
                 Member(userId = "me", nickname = "Alice", avatarId = "avatar_01", role = "owner"),
                 Member(userId = "u2", nickname = "Bob", avatarId = "avatar_03", role = "member")
@@ -533,6 +538,7 @@ private fun AddEventActivitySmallPhonePreview() {
             placeAddress = "5 Avenue Anatole France, Paris",
             cost = "25.00",
             onCostChange = {},
+            currency = "EUR",
             errorMessage = null,
             isLoading = false,
             onSave = {},
@@ -592,6 +598,7 @@ private fun AddEventTrainPreview() {
             locationName = "",
             cost = "54.00",
             onCostChange = {},
+            currency = "EUR",
             arrivalTime = "10:06",
             booking = "QX7R2, seat 41",
             errorMessage = null,
@@ -624,6 +631,7 @@ private fun AddEventTrainLargeFontPreview() {
             locationName = "",
             cost = "54.00",
             onCostChange = {},
+            currency = "EUR",
             arrivalTime = "06:05",
             arrivesNextDay = true,
             errorMessage = null,

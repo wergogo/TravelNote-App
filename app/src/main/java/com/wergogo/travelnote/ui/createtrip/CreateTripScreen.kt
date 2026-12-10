@@ -53,6 +53,7 @@ import com.wergogo.travelnote.ui.components.CurrencyPicker
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.DefaultImages
+import com.wergogo.travelnote.util.currencyPrefix
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -247,6 +248,8 @@ internal fun TripFormContent(
                     value = totalBudget,
                     onValueChange = onTotalBudgetChange,
                     label = { Text("Budget") },
+                    // Follows the currency chosen beside it.
+                    prefix = currencyPrefix(currency).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1.1f)

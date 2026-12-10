@@ -25,6 +25,7 @@ import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.expenseCategoryOptions
 import com.wergogo.travelnote.ui.places.PlacePickerDialog
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
+import com.wergogo.travelnote.util.currencyPrefix
 
 @Composable
 fun AddExpenseSheet(
@@ -60,6 +61,7 @@ fun AddExpenseSheet(
         onCategoryChange = { vm.category = it },
         amount = vm.amount,
         onAmountChange = { vm.amount = it },
+        currency = vm.currency,
         description = vm.description,
         onDescriptionChange = { vm.description = it },
         placeLabel = vm.placeLabel,
@@ -84,6 +86,7 @@ internal fun AddExpenseContent(
     onCategoryChange: (ExpenseCategory) -> Unit,
     amount: String,
     onAmountChange: (String) -> Unit,
+    currency: String = "",               // the trip's, for the amount field's symbol
     description: String,
     onDescriptionChange: (String) -> Unit,
     placeLabel: String,
@@ -128,6 +131,7 @@ internal fun AddExpenseContent(
                 value = amount,
                 onValueChange = onAmountChange,
                 label = { Text("Amount") },
+                prefix = currencyPrefix(currency).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -189,6 +193,7 @@ private fun AddExpenseSheetPreview() {
             onCategoryChange = {},
             amount = "42.50",
             onAmountChange = {},
+            currency = "EUR",
             description = "Dinner at Le Comptoir",
             onDescriptionChange = {},
             placeLabel = "Le Comptoir du Panthéon",

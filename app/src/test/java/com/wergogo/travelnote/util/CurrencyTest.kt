@@ -22,6 +22,21 @@ class CurrencyTest {
     }
 
     @Test
+    fun `a money field starts with the currency, as amounts print`() {
+        assertEquals("$", currencyPrefix("USD"))
+        assertEquals("€", currencyPrefix(" eur "))
+        assertEquals("C$", currencyPrefix("CAD"))
+        assertEquals("CHF ", currencyPrefix("CHF"))
+        assertEquals("$", currencyPrefix("$"))
+        assertEquals("Yen ", currencyPrefix("Yen"))
+        assertEquals("", currencyPrefix(""))
+        // The same as formatMoney puts before the digits.
+        for (code in listOf("USD", "EUR", "CHF", "$", "Yen")) {
+            assertEquals(formatMoney(code, 12.0).removeSuffix("12.00"), currencyPrefix(code))
+        }
+    }
+
+    @Test
     fun `each currency is offered once`() {
         assertEquals(CURRENCIES.size, CURRENCIES.map { it.code }.toSet().size)
     }

@@ -9,6 +9,7 @@ import com.wergogo.travelnote.data.model.ExpenseCategory
 import com.wergogo.travelnote.data.model.ExpenseDraft
 import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.data.model.Place
+import com.wergogo.travelnote.data.model.Trip
 import com.wergogo.travelnote.repository.FakeAuthRepository
 import com.wergogo.travelnote.repository.FakeDayRepository
 import com.wergogo.travelnote.repository.FakeTripRepository
@@ -43,6 +44,16 @@ class AddExpenseViewModelTest {
 
     private fun addViewModel() = AddExpenseViewModel(days, trips, auth, "t1", date, null)
     private fun editViewModel(expenseId: String) = AddExpenseViewModel(days, trips, auth, "t1", date, expenseId)
+
+    @Test
+    fun `the money field follows the trip's currency`() = runTest {
+        trips.tripsSource.value = listOf(Trip(id = "t1", currency = "EUR"))
+
+        val vm = addViewModel()
+        advanceUntilIdle()
+
+        assertEquals("EUR", vm.currency)
+    }
 
     // ---- validation ----
 

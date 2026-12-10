@@ -43,3 +43,17 @@ fun currencyChoices(current: String): List<CurrencyOption> {
     if (current.isBlank() || currencyOption(current) != null) return CURRENCIES
     return listOf(CurrencyOption(current, current, "Current currency")) + CURRENCIES
 }
+
+/**
+ * What goes before an amount being typed, the way [formatMoney] prints it: "$", "€", "C$", or the
+ * code and a space for a currency whose symbol is its code ("CHF "). A trip's currency typed as a
+ * bare symbol before 1.0.3 ("$") is that symbol; other stored text comes first, with a space.
+ */
+fun currencyPrefix(currency: String): String {
+    val text = currency.trim()
+    val option = currencyOption(text)
+    if (option != null) return if (option.symbol == option.code) "${option.code} " else option.symbol
+    if (text.isEmpty()) return ""
+    val bareSymbol = CURRENCIES.firstOrNull { it.symbol != it.code && it.symbol == text }?.symbol
+    return bareSymbol ?: "$text "
+}

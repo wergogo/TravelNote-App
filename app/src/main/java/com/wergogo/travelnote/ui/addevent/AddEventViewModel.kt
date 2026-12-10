@@ -76,7 +76,14 @@ class AddEventViewModel(
 
     val isEditMode: Boolean get() = editEventId != null
 
+    /** The trip's currency, so the money field can show its symbol; blank until the trip arrives. */
+    var currency by mutableStateOf("")
+        private set
+
     init {
+        viewModelScope.launch {
+            tripRepo.observeTrip(tripId).collect { trip -> trip?.let { currency = it.currency } }
+        }
         // Load trip members
         viewModelScope.launch {
             tripRepo.observeMembers(tripId).collect { memberList ->

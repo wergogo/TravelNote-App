@@ -37,8 +37,9 @@ android {
             // R8: removes unused code/resources and obfuscates (keep the mapping file per release).
             isMinifyEnabled = true
             isShrinkResources = true
-            // MapLibre ships native code for four CPU types; phones need only these two.
-            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+            // MapLibre ships native code for four CPU types. The release keeps 64-bit ARM only,
+            // which covers phones from the last several years and keeps the APK small.
+            ndk { abiFilters += listOf("arm64-v8a") }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

@@ -87,16 +87,19 @@ class FakeTripRepository : TripRepository {
 
     override suspend fun leaveTrip(tripId: String): Result<Unit> {
         leftTripIds += tripId
+        gate?.await()
         return leaveResult
     }
 
     override suspend fun deleteTrip(tripId: String): Result<Unit> {
         deletedTripIds += tripId
+        gate?.await()
         return deleteResult
     }
 
     override suspend fun regenerateJoinCode(tripId: String): Result<String> {
         regeneratedTripIds += tripId
+        gate?.await()
         return regenerateResult
     }
 

@@ -88,9 +88,44 @@ class MembersViewModel(
         }
     }
 
-    suspend fun regenerateJoinCode(): Result<String> = tripRepo.regenerateJoinCode(tripId)
+    private val _busy = MutableStateFlow(false)
+    /** True while a new code, a leave or a delete is running. */
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
-    suspend fun leaveTrip(): Result<Unit> = tripRepo.leaveTrip(tripId)
+    private val _message = MutableStateFlow<String?>(null)
+    /** Why the last action failed; null when it worked. */
+    val message: StateFlow<String?> = _message.asStateFlow()
 
-    suspend fun deleteTrip(): Result<Unit> = tripRepo.deleteTrip(tripId)
+    private val _left = MutableStateFlow(false)
+    /** True once the trip was left or deleted: the screen then goes back to the trip list. */
+    val left: StateFlow<Boolean> = _left.asStateFlow()
+
+    // These run in the ViewModel's scope, so turning the phone mid-way doesn't cancel them.
+    fun regenerateJoinCode() =
+        run("Couldn't make a new code. Check your connection and try again.") { tripRepo.regenerateJoinCode(tripId) }
+
+    fun leaveTrip() = run("Couldn't leave the trip. Check your connection and try again.") {
+        tripRepo.leaveTrip(tripId).onSuccess { _left.value = true }
+    }
+
+    fun deleteTrip() = run("Couldn't delete the trip. Check your connection and try again.") {
+        tripRepo.deleteTrip(tripId).onSuccess { _left.value = true }
+    }
+
+    fun clearMessage() {
+        _message.value = null
+    }
+
+    /** Runs one action at a time, showing [failure] if it fails. */
+    private fun run(failure: String, action: suspend () -> Result<*>) {
+        if (_busy.value) return
+        _busy.value = true
+        viewModelScope.launch {
+            try {
+                _message.value = if (action().isFailure) failure else null
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
 }

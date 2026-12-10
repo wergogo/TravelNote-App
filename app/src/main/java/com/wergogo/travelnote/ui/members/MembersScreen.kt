@@ -27,7 +27,6 @@ import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.rememberJoinCodeCopier
 import com.wergogo.travelnote.ui.theme.Success
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
-import kotlinx.coroutines.launch
 import com.wergogo.travelnote.util.DefaultImages
 import com.wergogo.travelnote.util.formatMoney
 
@@ -44,7 +43,11 @@ fun MembersScreen(
     val trip by vm.trip.collectAsState()
     val members by vm.members.collectAsState()
     val memberSpending by vm.memberSpending.collectAsState()
-    val coroutineScope = rememberCoroutineScope()
+    val busy by vm.busy.collectAsState()
+    val message by vm.message.collectAsState()
+    val left by vm.left.collectAsState()
+    // Back to the trip list only once leaving or deleting actually worked.
+    LaunchedEffect(left) { if (left) onTripLeft() }
     val copyJoinCode = rememberJoinCodeCopier()
 
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -58,7 +61,7 @@ fun MembersScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteDialog = false
-                    coroutineScope.launch { vm.deleteTrip(); onTripLeft() }
+                    vm.deleteTrip()
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
@@ -75,7 +78,7 @@ fun MembersScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showLeaveDialog = false
-                    coroutineScope.launch { vm.leaveTrip(); onTripLeft() }
+                    vm.leaveTrip()
                 }) { Text("Leave") }
             },
             dismissButton = {
@@ -91,9 +94,12 @@ fun MembersScreen(
         currency = trip?.currency ?: "USD",
         isOwner = vm.currentUserId == trip?.ownerId,
         onCopyCode = { trip?.joinCode?.takeIf { it.isNotBlank() }?.let(copyJoinCode) },
-        onRegenerateCode = { coroutineScope.launch { vm.regenerateJoinCode() } },
+        onRegenerateCode = vm::regenerateJoinCode,
         onDeleteTrip = { showDeleteDialog = true },
         onLeaveTrip = { showLeaveDialog = true },
+        busy = busy,
+        message = message,
+        onMessageShown = vm::clearMessage,
         onBack = onBack
     )
 }
@@ -109,10 +115,21 @@ internal fun MembersContent(
     onRegenerateCode: () -> Unit,
     onDeleteTrip: () -> Unit,
     onLeaveTrip: () -> Unit,
+    busy: Boolean = false,
+    message: String? = null,
+    onMessageShown: () -> Unit = {},
     onBack: () -> Unit
 ) {
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(message) {
+        message?.let {
+            snackbar.showSnackbar(it)
+            onMessageShown()
+        }
+    }
     Scaffold(
-        topBar = { AppTopBar("Members", onBack = onBack) }
+        topBar = { AppTopBar("Members", onBack = onBack) },
+        snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
@@ -137,7 +154,7 @@ internal fun MembersContent(
                                 IconButton(onClick = onCopyCode) {
                                     Icon(Icons.Default.ContentCopy, contentDescription = "Copy")
                                 }
-                                IconButton(onClick = onRegenerateCode) {
+                                IconButton(onClick = onRegenerateCode, enabled = !busy) {
                                     Icon(Icons.Default.Refresh, contentDescription = "Regenerate")
                                 }
                             }
@@ -200,19 +217,21 @@ internal fun MembersContent(
                         if (isOwner) {
                             OutlinedButton(
                                 onClick = onDeleteTrip,
+                                enabled = !busy,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.error
                                 )
                             ) {
-                                Text("Delete Trip")
+                                Text(if (busy) "Deleting…" else "Delete Trip")
                             }
                         } else {
                             OutlinedButton(
                                 onClick = onLeaveTrip,
+                                enabled = !busy,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Leave Trip")
+                                Text(if (busy) "Leaving…" else "Leave Trip")
                             }
                         }
                     }

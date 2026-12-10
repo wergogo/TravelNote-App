@@ -1,5 +1,6 @@
 package com.wergogo.travelnote.ui.map
 
+import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
@@ -44,10 +45,13 @@ data class MapPin(val lat: Double, val lng: Double, val label: String)
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val PIN_SOURCE = "travelnote-pins"
 private const val PIN_COLOR = "#0F6E6E"
+private const val PICKED_PIN_COLOR = "#E76F51"        // coral: the place tapped in the list
+private const val PICKED_LABEL_COLOR = "#3B0A00"      // dark on coral, like the theme's
 
 /**
  * A MapLibre map with OpenFreeMap tiles. It shows [pins] and frames them whenever they change,
- * opens at [start] when there are none, centres on [focus] when that changes, and reports where
+ * opens at [start] when there are none, centres on [focus] and draws its pin larger and in coral
+ * when that changes, and reports where
  * the map's centre settles after a move ([onCenterChange], for dropping a pin). MapLibre's
  * attribution button credits OpenStreetMap and OpenFreeMap, as their terms ask. Previews and
  * screenshot tests can't run MapLibre's native code, so they draw a placeholder.
@@ -106,21 +110,29 @@ fun TravelMap(
     }
     LaunchedEffect(map, pins) {
         val loaded = map ?: return@LaunchedEffect
-        loaded.style?.let { showPins(it, pins) }
+        loaded.style?.let { showPins(it, pins, focus) }
         frame(loaded, pins, start)
     }
     LaunchedEffect(map, focus) {
         val loaded = map ?: return@LaunchedEffect
+        // Redraw to highlight the focused pin, without framing all the pins again.
+        loaded.style?.let { showPins(it, pins, focus) }
         focus?.let { loaded.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(it.lat, it.lng), 15.0)) }
     }
     AndroidView(factory = { mapView }, modifier = modifier)
 }
 
-/** Draws the pins as teal dots with their labels, reusing the source once it exists. */
-private fun showPins(style: Style, pins: List<MapPin>) {
+/**
+ * Draws the pins as teal dots with their labels, and [picked] larger, in coral and on top. It
+ * reuses the source once it exists.
+ */
+private fun showPins(style: Style, pins: List<MapPin>, picked: MapPin?) {
     val features = FeatureCollection.fromFeatures(
         pins.map { pin ->
-            Feature.fromGeometry(Point.fromLngLat(pin.lng, pin.lat)).also { it.addStringProperty("label", pin.label) }
+            Feature.fromGeometry(Point.fromLngLat(pin.lng, pin.lat)).also {
+                it.addStringProperty("label", pin.label)
+                it.addBooleanProperty("picked", pin == picked)
+            }
         }
     )
     val existing = style.getSourceAs<GeoJsonSource>(PIN_SOURCE)
@@ -129,10 +141,17 @@ private fun showPins(style: Style, pins: List<MapPin>) {
         return
     }
     style.addSource(GeoJsonSource(PIN_SOURCE, features))
+    val isPicked = Expression.toBool(Expression.get("picked"))
     style.addLayer(
         CircleLayer("$PIN_SOURCE-dots", PIN_SOURCE).withProperties(
-            PropertyFactory.circleRadius(13f),
-            PropertyFactory.circleColor(PIN_COLOR),
+            PropertyFactory.circleRadius(Expression.switchCase(isPicked, Expression.literal(16f), Expression.literal(13f))),
+            PropertyFactory.circleColor(
+                Expression.switchCase(
+                    isPicked, Expression.color(AndroidColor.parseColor(PICKED_PIN_COLOR)),
+                    Expression.color(AndroidColor.parseColor(PIN_COLOR))
+                )
+            ),
+            PropertyFactory.circleSortKey(Expression.switchCase(isPicked, Expression.literal(1f), Expression.literal(0f))),
             PropertyFactory.circleStrokeColor("#FFFFFF"),
             PropertyFactory.circleStrokeWidth(2f)
         )
@@ -142,7 +161,13 @@ private fun showPins(style: Style, pins: List<MapPin>) {
             PropertyFactory.textField(Expression.get("label")),
             PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
             PropertyFactory.textSize(12f),
-            PropertyFactory.textColor("#FFFFFF"),
+            PropertyFactory.textColor(
+                Expression.switchCase(
+                    isPicked, Expression.color(AndroidColor.parseColor(PICKED_LABEL_COLOR)),
+                    Expression.color(AndroidColor.parseColor("#FFFFFF"))
+                )
+            ),
+            PropertyFactory.symbolSortKey(Expression.switchCase(isPicked, Expression.literal(1f), Expression.literal(0f))),
             PropertyFactory.textAllowOverlap(true),
             PropertyFactory.textIgnorePlacement(true)
         )

@@ -18,9 +18,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -28,12 +32,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -45,6 +52,7 @@ import com.wergogo.travelnote.ui.components.EmptyState
 import com.wergogo.travelnote.ui.components.LocalUse24HourClock
 import com.wergogo.travelnote.ui.map.MapPin
 import com.wergogo.travelnote.ui.map.TravelMap
+import com.wergogo.travelnote.ui.theme.SelectedContainer
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.dayLabel
 import com.wergogo.travelnote.util.displayTime
@@ -52,7 +60,7 @@ import com.wergogo.travelnote.util.formatMoney
 import com.wergogo.travelnote.util.weekdayLabel
 
 @Composable
-fun TripMapScreen(tripId: String, onBack: () -> Unit) {
+fun TripMapScreen(tripId: String, onOpenDay: (dateKey: String) -> Unit, onBack: () -> Unit) {
     val app = LocalContext.current.applicationContext as TravelNoteApplication
     val vm: TripMapViewModel = viewModel(key = "map/$tripId") {
         TripMapViewModel(app.container.tripRepository, app.container.dayRepository, tripId)
@@ -66,13 +74,16 @@ fun TripMapScreen(tripId: String, onBack: () -> Unit) {
         currency = trip?.currency ?: "USD",
         stops = stops,
         isLoading = isLoading,
+        onOpenDay = onOpenDay,
         onBack = onBack
     )
 }
 
 /**
  * The trip's places on a map: numbered pins, day chips to show one day, and the numbered places
- * under the map; tapping one centres the map on it. [map] draws the map (a placeholder in previews).
+ * under the map. Tapping a place centres the map on it and highlights its pin and row; its
+ * chevron opens that day. [map] draws the map (a placeholder in previews); [startPicked] opens
+ * with a place picked (previews).
  */
 @Composable
 internal fun TripMapContent(
@@ -81,14 +92,17 @@ internal fun TripMapContent(
     stops: List<MapStop>,
     isLoading: Boolean,
     onBack: () -> Unit,
+    onOpenDay: (dateKey: String) -> Unit = {},
+    startPicked: String? = null,
     map: @Composable (pins: List<MapPin>, focus: MapPin?, modifier: Modifier) -> Unit = { pins, focus, modifier ->
         TravelMap(pins = pins, focus = focus, modifier = modifier)
     }
 ) {
     var day by rememberSaveable { mutableStateOf<String?>(null) }   // null: all days
-    var focus by remember { mutableStateOf<MapPin?>(null) }
+    var picked by rememberSaveable { mutableStateOf(startPicked) }   // the place tapped in the list
     val shown = stops.filter { day == null || it.dateKey == day }
     val pins = shown.mapIndexed { i, stop -> MapPin(stop.lat, stop.lng, "${i + 1}") }
+    val focus = shown.indexOfFirst { it.key == picked }.takeIf { it >= 0 }?.let { pins[it] }
 
     Scaffold(
         topBar = { AppTopBar(title = if (tripName.isBlank()) "Map" else "$tripName map", onBack = onBack) }
@@ -107,8 +121,8 @@ internal fun TripMapContent(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(vertical = 4.dp)
                         ) {
-                            item { DayChip("All days", day == null) { day = null; focus = null } }
-                            items(days) { key -> DayChip(dayLabel(key), day == key) { day = key; focus = null } }
+                            item { DayChip("All days", day == null) { day = null; picked = null } }
+                            items(days) { key -> DayChip(dayLabel(key), day == key) { day = key; picked = null } }
                         }
                     }
                     map(pins, focus, Modifier.fillMaxWidth().weight(1.2f))
@@ -117,7 +131,15 @@ internal fun TripMapContent(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         itemsIndexed(shown, key = { _, stop -> stop.key }) { i, stop ->
-                            StopRow(i + 1, stop, currency, showDay = day == null) { focus = pins[i] }
+                            StopRow(
+                                number = i + 1,
+                                stop = stop,
+                                currency = currency,
+                                showDay = day == null,
+                                picked = stop.key == picked,
+                                onClick = { picked = stop.key },
+                                onOpen = { onOpenDay(stop.dateKey) }
+                            )
                         }
                     }
                 }
@@ -139,18 +161,42 @@ private fun DayChip(label: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** "1  Hotel check-in / Tue 06/16 · 15:00 · Hotel Diamante K", numbered like its pin. */
+/**
+ * "1  Hotel check-in / Tue 06/16 · 15:00 · Hotel Diamante K", numbered like its pin. Tapping it
+ * shows it on the map; when [picked] it's highlighted, with a coral number like its pin. The
+ * chevron opens its day.
+ */
 @Composable
-private fun StopRow(number: Int, stop: MapStop, currency: String, showDay: Boolean, onClick: () -> Unit) {
+private fun StopRow(
+    number: Int,
+    stop: MapStop,
+    currency: String,
+    showDay: Boolean,
+    picked: Boolean,
+    onClick: () -> Unit,
+    onOpen: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .background(if (picked) SelectedContainer else Color.Transparent)
+            .clickable(onClickLabel = "Show on the map", onClick = onClick)
+            .semantics { selected = picked }
+            .padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
     ) {
         Box(
-            Modifier.size(28.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
+            Modifier.size(28.dp).background(if (picked) colors.secondary else colors.primary, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text("$number", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text(
+                "$number",
+                color = if (picked) colors.onSecondary else colors.onPrimary,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -162,6 +208,12 @@ private fun StopRow(number: Int, stop: MapStop, currency: String, showDay: Boole
                 stop.detail
             ).filter { it.isNotBlank() }.joinToString(" · ")
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = onOpen) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "Open ${weekdayLabel(stop.dateKey)} ${dayLabel(stop.dateKey)}"
+            )
         }
     }
 }
@@ -183,6 +235,23 @@ private fun TripMapPreview() {
             stops = previewStops,
             isLoading = false,
             onBack = {},
+            map = { _, _, modifier -> Box(modifier.background(MaterialTheme.colorScheme.tertiaryContainer)) }
+        )
+    }
+}
+
+/** A place tapped in the list: its row and number turn coral, like its pin on a phone's map. */
+@Preview(showBackground = true)
+@Composable
+private fun TripMapPickedPreview() {
+    TravelnoteTheme {
+        TripMapContent(
+            tripName = "Cancún",
+            currency = "USD",
+            stops = previewStops,
+            isLoading = false,
+            onBack = {},
+            startPicked = "event:e2",
             map = { _, _, modifier -> Box(modifier.background(MaterialTheme.colorScheme.tertiaryContainer)) }
         )
     }

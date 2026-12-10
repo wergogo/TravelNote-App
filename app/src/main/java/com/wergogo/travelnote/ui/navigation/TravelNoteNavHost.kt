@@ -156,7 +156,11 @@ fun TravelNoteNavHost(
             arguments = listOf(navArgument("tripId") { type = NavType.StringType })
         ) { backStackEntry ->
             val tripId = backStackEntry.arguments?.getString("tripId") ?: return@composable
-            TripMapScreen(tripId = tripId, onBack = { navController.popBackStack() })
+            TripMapScreen(
+                tripId = tripId,
+                onOpenDay = { dateKey -> navController.navigate(Screen.DayDetail.route(tripId, dateKey)) },
+                onBack = { navController.popBackStack() }
+            )
         }
         composable(
             route = Screen.EditTrip.route,

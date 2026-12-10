@@ -80,6 +80,22 @@ class AddEventViewModel(
     var selectedPayerNickname by mutableStateOf("")
     var selectedPayerAvatarId by mutableStateOf("")
 
+    // The form as it opened, or as a plan being edited loaded: anything else counts as a change.
+    private data class Form(
+        val type: EventType, val time: String, val cost: String, val departFrom: String,
+        val arriveAt: String, val carrier: String, val arrivalTime: String, val arrivesNextDay: Boolean,
+        val booking: String, val title: String, val locationName: String, val lat: Double?,
+        val lng: Double?, val payerId: String
+    )
+    private fun form() = Form(
+        eventType, time, cost, departFrom, arriveAt, carrier, arrivalTime, arrivesNextDay,
+        booking, title, locationName, lat, lng, selectedPayerId
+    )
+    private var opened by mutableStateOf(form())
+
+    /** True when something was changed and not saved; leaving then asks first. */
+    val hasChanges: Boolean get() = !saved && form() != opened
+
     val isEditMode: Boolean get() = editEventId != null
 
     /** The trip's currency, so the money field can show its symbol; blank until the trip arrives. */
@@ -128,6 +144,7 @@ class AddEventViewModel(
                         selectedPayerId = ev.authorId
                         selectedPayerNickname = ev.authorNickname
                         selectedPayerAvatarId = ev.authorAvatarId
+                        opened = form()
                     }
             }
         }

@@ -46,6 +46,13 @@ class CreateTripViewModel(
         private set
     private var createJob: Job? = null
 
+    // The form as it opened: anything else counts as a change.
+    private fun form() = listOf(name, destination, startDate, endDate, totalBudget, currency, visibility, coverId)
+    private val opened = form()
+
+    /** True when something was changed and the trip wasn't created; leaving then asks first. */
+    val hasChanges: Boolean get() = createdTripId == null && form() != opened
+
     /**
      * Creates the trip in the ViewModel's scope, so turning the phone doesn't cancel it, and a
      * second tap while it runs doesn't create a second trip.

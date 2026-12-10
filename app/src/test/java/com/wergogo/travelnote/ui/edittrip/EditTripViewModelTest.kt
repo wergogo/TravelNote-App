@@ -212,6 +212,17 @@ class EditTripViewModelTest {
         assertNull(trips.lastUpdate)
     }
 
+    @Test
+    fun `an edited trip has changes only once something differs from what loaded`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertFalse(vm.hasChanges)
+
+        vm.destination = "Akureyri"
+
+        assertTrue(vm.hasChanges)
+    }
+
     // ---- submitting ----
 
     @Test

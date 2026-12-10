@@ -19,7 +19,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.FormSaveBar
-import com.wergogo.travelnote.ui.components.PrimaryButton
+import com.wergogo.travelnote.ui.components.rememberDiscardGuard
 import com.wergogo.travelnote.ui.components.supportingError
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 
@@ -43,6 +43,7 @@ fun AddNoteSheet(
         onTextChange = { vm.text = it; vm.textEdited() },
         errorMessage = vm.errorMessage,
         textError = vm.textError,
+        hasChanges = vm.hasChanges,
         isLoading = vm.isLoading,
         onSave = vm::submit,
         onBack = onBack
@@ -60,10 +61,12 @@ internal fun AddNoteContent(
     onTextChange: (String) -> Unit,
     errorMessage: String?,
     textError: String? = null,
+    hasChanges: Boolean = false,         // leaving then asks first
     isLoading: Boolean,
     onSave: () -> Unit,
     onBack: () -> Unit
 ) {
+    val leave = rememberDiscardGuard(hasChanges, if (isEditMode) "Discard your changes?" else "Discard this note?", onBack)
     // The field keeps its own cursor. A note being edited can arrive after the form opens; its
     // text then replaces the empty field with the cursor at the end, ready to add to.
     var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
@@ -74,7 +77,7 @@ internal fun AddNoteContent(
     LaunchedEffect(Unit) { focus.requestFocus() }
 
     Scaffold(
-        topBar = { AppTopBar(if (isEditMode) "Edit note" else "New note", onBack = onBack) },
+        topBar = { AppTopBar(if (isEditMode) "Edit note" else "New note", onBack = leave) },
         // Save stays in reach under the note, above the keyboard.
         bottomBar = { FormSaveBar("Save note", onSave, enabled = !isLoading, errorMessage = errorMessage) }
     ) { innerPadding ->

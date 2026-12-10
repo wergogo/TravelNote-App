@@ -237,6 +237,15 @@ class CreateTripViewModelTest {
         assertEquals(0, trips.createCalls)
     }
 
+    @Test
+    fun `a new trip has changes once anything is typed or chosen`() = runTest {
+        assertFalse(vm.hasChanges)
+
+        vm.coverId = "cover_snow"
+
+        assertTrue(vm.hasChanges)
+    }
+
     // ---- submitting ----
 
     @Test

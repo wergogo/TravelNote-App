@@ -30,6 +30,12 @@ class AddNoteViewModel(
         private set
     private var saveJob: Job? = null
 
+    // The words as the form opened, or as a note being edited loaded.
+    private var opened by mutableStateOf("")
+
+    /** True when the words changed and weren't saved; leaving then asks first. */
+    val hasChanges: Boolean get() = !saved && text != opened
+
     val isEditMode: Boolean get() = editNoteId != null
 
     init {
@@ -38,7 +44,7 @@ class AddNoteViewModel(
             viewModelScope.launch {
                 dayRepo.observeNotes(tripId, dateKey).first()
                     .find { it.id == editNoteId }
-                    ?.let { text = it.text }
+                    ?.let { text = it.text; opened = it.text }
             }
         }
     }

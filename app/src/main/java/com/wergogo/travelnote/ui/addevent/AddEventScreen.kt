@@ -42,6 +42,7 @@ import com.wergogo.travelnote.ui.components.PayerSelector
 import com.wergogo.travelnote.ui.components.PlaceField
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.eventTypeOptions
+import com.wergogo.travelnote.ui.components.rememberDiscardGuard
 import com.wergogo.travelnote.ui.components.rememberErrorScroll
 import com.wergogo.travelnote.ui.components.supportingError
 import com.wergogo.travelnote.ui.components.widestTextWidth
@@ -121,6 +122,7 @@ fun AddEventScreen(
         onPayerSelected = { vm.selectPayer(it) },
         errorMessage = vm.errorMessage,
         fieldErrors = vm.fieldErrors,
+        hasChanges = vm.hasChanges,
         isLoading = vm.isLoading,
         onSave = vm::submit,
         onBack = onBack
@@ -165,10 +167,12 @@ internal fun AddEventContent(
     onPayerSelected: (Member) -> Unit = {},
     errorMessage: String?,
     fieldErrors: Map<PlanField, String> = emptyMap(),
+    hasChanges: Boolean = false,         // leaving then asks first
     isLoading: Boolean,
     onSave: () -> Unit,
     onBack: () -> Unit
 ) {
+    val leave = rememberDiscardGuard(hasChanges, if (isEditMode) "Discard your changes?" else "Discard this plan?", onBack)
     val use24Hour = LocalUse24HourClock.current
     // After a save that found problems, scroll to the first one, in the order the form shows them.
     val errorOrder = if (eventType.isRoute) ROUTE_FIELDS else ACTIVITY_FIELDS
@@ -194,7 +198,7 @@ internal fun AddEventContent(
         topBar = {
             AppTopBar(
                 title = if (isEditMode) "Edit plan" else "New plan",
-                onBack = onBack
+                onBack = leave
             )
         },
         // Save stays in reach under the form, above the keyboard.

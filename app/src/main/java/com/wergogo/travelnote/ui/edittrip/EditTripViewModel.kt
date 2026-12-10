@@ -39,6 +39,13 @@ class EditTripViewModel(
         private set
     private var saveJob: Job? = null
 
+    // The trip as it loaded: anything else counts as a change.
+    private fun form() = listOf(name, destination, startDate, endDate, totalBudget, currency, visibility, coverId)
+    private var opened by mutableStateOf(form())
+
+    /** True when something was changed and not saved; leaving then asks first. */
+    val hasChanges: Boolean get() = !saved && form() != opened
+
     init {
         viewModelScope.launch {
             tripRepo.observeTrip(tripId).first()?.let { trip ->
@@ -50,6 +57,7 @@ class EditTripViewModel(
                 currency = trip.currency
                 visibility = trip.visibility
                 coverId = trip.coverId
+                opened = form()
             }
         }
     }

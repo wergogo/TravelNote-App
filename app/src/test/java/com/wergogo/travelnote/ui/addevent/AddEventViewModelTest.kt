@@ -127,6 +127,30 @@ class AddEventViewModelTest {
     }
 
     @Test
+    fun `a new plan has changes only once something is typed, and none once saved`() = runTest {
+        val vm = addViewModel()
+        assertFalse(vm.hasChanges)
+
+        vm.fillValidActivity()
+        assertTrue(vm.hasChanges)
+
+        vm.submit()
+        advanceUntilIdle()
+        assertFalse(vm.hasChanges)
+    }
+
+    @Test
+    fun `a plan being edited has changes only once something differs from what loaded`() = runTest {
+        days.setEvents("t1", date, listOf(Event(id = "e1", time = "10:00", title = "Louvre", authorId = "me")))
+        val vm = editViewModel("e1")
+        advanceUntilIdle()
+        assertFalse(vm.hasChanges)
+
+        vm.title = "Louvre, again"
+        assertTrue(vm.hasChanges)
+    }
+
+    @Test
     fun `boundary times 00 00 and 23 59 are accepted`() = runTest {
         val vm = addViewModel().apply { fillValidActivity() }
 

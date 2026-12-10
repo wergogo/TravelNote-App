@@ -56,6 +56,17 @@ class AddExpenseViewModel(
     var selectedPayerNickname by mutableStateOf("")
     var selectedPayerAvatarId by mutableStateOf("")
 
+    // The form as it opened, or as an expense being edited loaded: anything else counts as a change.
+    private data class Form(
+        val category: ExpenseCategory, val amount: String, val description: String,
+        val lat: Double?, val lng: Double?, val placeLabel: String, val payerId: String
+    )
+    private fun form() = Form(category, amount, description, lat, lng, placeLabel, selectedPayerId)
+    private var opened by mutableStateOf(form())
+
+    /** True when something was changed and not saved; leaving then asks first. */
+    val hasChanges: Boolean get() = !saved && form() != opened
+
     val isEditMode: Boolean get() = editExpenseId != null
 
     /** The trip's currency, so the money field can show its symbol; blank until the trip arrives. */
@@ -95,6 +106,7 @@ class AddExpenseViewModel(
                         selectedPayerId = exp.authorId
                         selectedPayerNickname = exp.authorNickname
                         selectedPayerAvatarId = exp.authorAvatarId
+                        opened = form()
                     }
             }
         }

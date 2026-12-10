@@ -50,6 +50,7 @@ fun EditTripScreen(
         onVisibilityChange = { vm.visibility = it },
         errorMessage = vm.errorMessage,
         fieldErrors = vm.fieldErrors,
+        hasChanges = vm.hasChanges,
         isLoading = vm.isLoading,
         buttonText = "Save changes",
         onSubmit = vm::submit,

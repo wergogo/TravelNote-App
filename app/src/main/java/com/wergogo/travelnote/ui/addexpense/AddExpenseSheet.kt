@@ -26,6 +26,7 @@ import com.wergogo.travelnote.ui.components.PayerSelector
 import com.wergogo.travelnote.ui.components.PlaceField
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.expenseCategoryOptions
+import com.wergogo.travelnote.ui.components.rememberDiscardGuard
 import com.wergogo.travelnote.ui.components.supportingError
 import com.wergogo.travelnote.ui.places.PlacePickerDialog
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
@@ -76,6 +77,7 @@ fun AddExpenseSheet(
         onPayerSelected = { vm.selectPayer(it) },
         errorMessage = vm.errorMessage,
         amountError = vm.amountError,
+        hasChanges = vm.hasChanges,
         isLoading = vm.isLoading,
         onChoosePlace = { choosingPlace = true },
         onClearPlace = vm::clearPlace,
@@ -102,12 +104,14 @@ internal fun AddExpenseContent(
     onPayerSelected: (Member) -> Unit = {},
     errorMessage: String?,
     amountError: String? = null,
+    hasChanges: Boolean = false,         // leaving then asks first
     isLoading: Boolean,
     onChoosePlace: () -> Unit,
     onClearPlace: () -> Unit = {},
     onSave: () -> Unit,
     onBack: () -> Unit
 ) {
+    val leave = rememberDiscardGuard(hasChanges, if (isEditMode) "Discard your changes?" else "Discard this expense?", onBack)
     // After a save that found a problem with the amount, scroll back up to it.
     val amountInView = remember { BringIntoViewRequester() }
     LaunchedEffect(amountError) { if (amountError != null) amountInView.bringIntoView() }
@@ -116,7 +120,7 @@ internal fun AddExpenseContent(
         topBar = {
             AppTopBar(
                 if (isEditMode) "Edit expense" else "New expense",
-                onBack = onBack
+                onBack = leave
             )
         },
         // Save stays in reach under the form, above the keyboard.

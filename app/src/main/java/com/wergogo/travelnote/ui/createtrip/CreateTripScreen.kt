@@ -49,6 +49,7 @@ import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.CoverPicker
 import com.wergogo.travelnote.ui.components.CurrencyPicker
 import com.wergogo.travelnote.ui.components.PrimaryButton
+import com.wergogo.travelnote.ui.components.rememberDiscardGuard
 import com.wergogo.travelnote.ui.components.rememberErrorScroll
 import com.wergogo.travelnote.ui.components.supportingError
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
@@ -105,6 +106,8 @@ fun CreateTripScreen(
         onVisibilityChange = { vm.visibility = it },
         errorMessage = vm.errorMessage,
         fieldErrors = vm.fieldErrors,
+        hasChanges = vm.hasChanges,
+        discardTitle = "Discard this trip?",
         isLoading = vm.isLoading,
         buttonText = "Create trip",
         onSubmit = vm::submit,
@@ -156,6 +159,8 @@ internal fun TripFormContent(
     onVisibilityChange: (TripVisibility) -> Unit,
     errorMessage: String?,
     fieldErrors: Map<TripField, String> = emptyMap(),
+    hasChanges: Boolean = false,                   // leaving then asks first, with discardTitle
+    discardTitle: String = "Discard your changes?",
     isLoading: Boolean,
     buttonText: String,
     onSubmit: () -> Unit,
@@ -163,10 +168,11 @@ internal fun TripFormContent(
     onBack: () -> Unit,
     today: LocalDate = LocalDate.now()   // dates in this year leave the year out
 ) {
+    val leave = rememberDiscardGuard(hasChanges, discardTitle, onBack)
     // After a try that found problems, scroll to the first one.
     val scrollTo = rememberErrorScroll(TripField.entries, fieldErrors)
     Scaffold(
-        topBar = { AppTopBar(title, onBack = onBack) },
+        topBar = { AppTopBar(title, onBack = leave) },
         // Create or Save stays in reach under the form, above the keyboard.
         bottomBar = { FormSaveBar(buttonText, onSubmit, enabled = !isLoading, errorMessage = errorMessage) }
     ) { innerPadding ->

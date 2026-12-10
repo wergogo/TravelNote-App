@@ -125,6 +125,18 @@ class AddNoteViewModelTest {
         assertNull(days.lastNoteDraft?.noteId)
     }
 
+    @Test
+    fun `leaving asks first only when the words changed`() = runTest {
+        days.setNotes("t1", "2025-05-02", listOf(Note(id = "n1", text = "Bring cash")))
+        val editing = AddNoteViewModel(days, "t1", "2025-05-02", editNoteId = "n1")
+        advanceUntilIdle()
+        assertFalse(editing.hasChanges)
+
+        editing.text = "Bring cash and water"
+        assertTrue(editing.hasChanges)
+        assertFalse(vm.hasChanges)
+    }
+
     // ---- submitting ----
 
     @Test

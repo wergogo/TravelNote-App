@@ -141,3 +141,24 @@ class GenerateDateKeysTest {
         )
     }
 }
+
+class TripFieldDateTest {
+
+    @Test
+    fun `a trip form date reads as a day, with the year only when it isn't this year`() {
+        val today = LocalDate.of(2026, 6, 1)
+        assertEquals("Sat, Aug 1", tripFieldDate("2026-08-01", today))
+        assertEquals("Sun, Aug 1, 2027", tripFieldDate("2027-08-01", today))
+        assertEquals("", tripFieldDate("", today))
+        assertEquals("08/01/2026", tripFieldDate("08/01/2026", today))
+    }
+
+    @Test
+    fun `days go to the date picker and back as UTC midnight`() {
+        val millis = dateKeyToPickerMillis("2026-08-01")!!
+        assertEquals(1785542400000L, millis)
+        assertEquals("2026-08-01", pickerMillisToDateKey(millis))
+        assertNull(dateKeyToPickerMillis(""))
+        assertNull(dateKeyToPickerMillis("Aug 1"))
+    }
+}

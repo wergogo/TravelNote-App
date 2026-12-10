@@ -3,6 +3,7 @@ package com.wergogo.travelnote.ui.createtrip
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -13,6 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
 
 /** The trip form, as people use it. */
 @RunWith(RobolectricTestRunner::class)
@@ -22,6 +24,7 @@ class TripFormTest {
     val compose = createComposeRule()
 
     private var visibility: TripVisibility? = null
+    private var datesOpened = 0
 
     private fun showForm(current: TripVisibility = TripVisibility.OPEN) {
         compose.setContent {
@@ -34,9 +37,8 @@ class TripFormTest {
                     destination = "Portugal",
                     onDestinationChange = {},
                     startDate = "2026-07-01",
-                    onStartDateClick = {},
                     endDate = "2026-07-12",
-                    onEndDateClick = {},
+                    onDatesClick = { datesOpened++ },
                     totalBudget = "",
                     onTotalBudgetChange = {},
                     currency = "EUR",
@@ -48,10 +50,21 @@ class TripFormTest {
                     buttonText = "Create trip",
                     onSubmit = {},
                     onCoverClick = {},
-                    onBack = {}
+                    onBack = {},
+                    today = LocalDate.of(2026, 6, 1)
                 )
             }
         }
+    }
+
+    @Test
+    fun `the dates read as days, and either one opens the dates dialog`() {
+        showForm()
+
+        compose.onNodeWithContentDescription("Start, Wed, Jul 1").assertExists()
+        compose.onNodeWithContentDescription("End, Sun, Jul 12").performScrollTo().performClick()
+
+        assertEquals(1, datesOpened)
     }
 
     @Test

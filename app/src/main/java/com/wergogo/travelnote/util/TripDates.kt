@@ -1,6 +1,8 @@
 package com.wergogo.travelnote.util
 
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.format.TextStyle
@@ -10,6 +12,8 @@ import java.util.Locale
 private val DAY_LABEL = DateTimeFormatter.ofPattern("MM/dd")
 // English month names, like the rest of the app, whatever the device language.
 private val SHORT_DATE = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+private val FIELD_DATE = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
+private val FIELD_DATE_WITH_YEAR = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
 
 /** A trip day for display: "2026-07-28" → "07/28". Unreadable keys are shown as stored. */
 fun dayLabel(dateKey: String): String = try {
@@ -90,3 +94,28 @@ fun tripPhaseLabel(phase: TripPhase): String = when (phase) {
     is TripPhase.During -> "Day ${phase.day} of ${phase.totalDays}"
     is TripPhase.After -> "Ended ${phase.endDate.format(SHORT_DATE)}"
 }
+
+/**
+ * A trip date in the trip form's fields: "Sat, Aug 1", with the year when it isn't [today]'s
+ * ("Sat, Aug 1, 2027"). Blank stays blank; an unreadable date shows as stored.
+ */
+fun tripFieldDate(dateKey: String, today: LocalDate): String {
+    if (dateKey.isBlank()) return ""
+    return try {
+        val date = LocalDate.parse(dateKey)
+        date.format(if (date.year == today.year) FIELD_DATE else FIELD_DATE_WITH_YEAR)
+    } catch (_: DateTimeParseException) {
+        dateKey
+    }
+}
+
+/** A "yyyy-MM-dd" day as the date picker counts it (UTC midnight, in millis); null if unreadable. */
+fun dateKeyToPickerMillis(dateKey: String): Long? = try {
+    LocalDate.parse(dateKey).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+} catch (_: DateTimeParseException) {
+    null
+}
+
+/** A day picked in the date picker (UTC millis) as "yyyy-MM-dd". */
+fun pickerMillisToDateKey(millis: Long): String =
+    Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()

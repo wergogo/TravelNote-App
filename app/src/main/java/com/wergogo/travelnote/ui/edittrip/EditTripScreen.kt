@@ -1,11 +1,5 @@
 package com.wergogo.travelnote.ui.edittrip
 
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,9 +14,10 @@ import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.ui.components.CoverPicker
 import com.wergogo.travelnote.ui.createtrip.TripField
 import com.wergogo.travelnote.ui.createtrip.TripFormContent
+import com.wergogo.travelnote.ui.createtrip.TripDatesDialog
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
+import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditTripScreen(
     tripId: String,
@@ -35,7 +30,7 @@ fun EditTripScreen(
     }
     LaunchedEffect(vm.saved) { if (vm.saved) onSaved() }
     var showCoverPicker by remember { mutableStateOf(false) }
-    var showDatePicker by remember { mutableStateOf<String?>(null) }  // "start" or "end"
+    var choosingDates by remember { mutableStateOf(false) }
 
     TripFormContent(
         title = "Edit trip",
@@ -45,9 +40,8 @@ fun EditTripScreen(
         destination = vm.destination,
         onDestinationChange = { vm.destination = it },
         startDate = vm.startDate,
-        onStartDateClick = { showDatePicker = "start" },
         endDate = vm.endDate,
-        onEndDateClick = { showDatePicker = "end" },
+        onDatesClick = { choosingDates = true },
         totalBudget = vm.totalBudget,
         onTotalBudgetChange = { vm.totalBudget = it; vm.fieldEdited(TripField.BUDGET) },
         currency = vm.currency,
@@ -63,32 +57,19 @@ fun EditTripScreen(
         onBack = onBack
     )
 
-    // Date picker dialog
-    if (showDatePicker != null) {
-        val datePickerState = rememberDatePickerState()
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = null },
-            confirmButton = {
-                TextButton(onClick = {
-                    val millis = datePickerState.selectedDateMillis
-                    if (millis != null) {
-                        val formatted = java.time.Instant.ofEpochMilli(millis)
-                            .atZone(java.time.ZoneId.of("UTC"))
-                            .toLocalDate()
-                            .toString()  // "yyyy-MM-dd"
-                        if (showDatePicker == "start") vm.startDate = formatted
-                        else vm.endDate = formatted
-                        vm.fieldEdited(TripField.DATES)
-                    }
-                    showDatePicker = null
-                }) { Text("OK") }
+    // Start and end in one dialog, opening on the trip's dates
+    if (choosingDates) {
+        TripDatesDialog(
+            startDate = vm.startDate,
+            endDate = vm.endDate,
+            onPick = { start, end ->
+                vm.startDate = start
+                vm.endDate = end
+                vm.fieldEdited(TripField.DATES)
+                choosingDates = false
             },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = null }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
+            onDismiss = { choosingDates = false }
+        )
     }
 
     // Cover picker
@@ -113,9 +94,8 @@ private fun EditTripScreenPreview() {
             destination = "Paris, France",
             onDestinationChange = {},
             startDate = "2026-07-01",
-            onStartDateClick = {},
             endDate = "2026-07-10",
-            onEndDateClick = {},
+            onDatesClick = {},
             totalBudget = "3000",
             onTotalBudgetChange = {},
             currency = "EUR",
@@ -127,7 +107,8 @@ private fun EditTripScreenPreview() {
             buttonText = "Save changes",
             onSubmit = {},
             onCoverClick = {},
-            onBack = {}
+            onBack = {},
+            today = LocalDate.of(2026, 6, 1)
         )
     }
 }

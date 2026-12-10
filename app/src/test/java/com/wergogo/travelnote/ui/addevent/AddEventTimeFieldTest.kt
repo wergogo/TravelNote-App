@@ -81,6 +81,17 @@ class AddEventTimeFieldTest {
     }
 
     @Test
+    fun `any other time comes from the field's dial, with no Other chip`() {
+        showForm(EventType.ACTIVITY, time = "16:20")
+
+        compose.onNodeWithText("Other…").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Time, 16:20").performClick()
+        compose.onNodeWithText("OK").performClick()
+
+        assertEquals("16:20", pickedTime)
+    }
+
+    @Test
     fun `on a 12-hour phone the time and chips read AM and PM`() {
         showForm(EventType.ACTIVITY, time = "08:10", use24Hour = false)
 

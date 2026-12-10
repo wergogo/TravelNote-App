@@ -197,7 +197,7 @@ internal fun AddEventContent(
             )
 
             // 2. Time: when the activity starts, or when the route departs. The field opens the
-            //    clock dial; an activity also gets chips for the common times.
+            //    clock dial for any time; an activity also gets chips for the common times.
             TimeField(
                 label = if (eventType.isRoute) "Departs" else "Time",
                 value = displayTime(time, use24Hour),
@@ -209,8 +209,7 @@ internal fun AddEventContent(
                     time = time,
                     nowChoice = nowChoice,
                     use24Hour = use24Hour,
-                    onPick = onTimeChange,
-                    onOther = { picking = TimePick.Time }
+                    onPick = onTimeChange
                 )
             }
 
@@ -371,14 +370,17 @@ private fun TimeField(label: String, value: String, onClick: () -> Unit, modifie
     }
 }
 
-/** One-tap times for an activity. The chip matching the time is ticked; Other… opens the dial. */
+/**
+ * One-tap times for an activity; the chip matching the time is ticked. Any other time comes from
+ * the Time field's dial, so four chips fit one line from about 340dp. The row still wraps at
+ * large font sizes rather than hide a chip.
+ */
 @Composable
 private fun TimeChips(
     time: String,
     nowChoice: String,
     use24Hour: Boolean,
-    onPick: (String) -> Unit,
-    onOther: () -> Unit
+    onPick: (String) -> Unit
 ) {
     val choices = listOf(nowChoice) + PRESET_TIMES
     val chosen = choices.indexOf(normalizeTime(time))   // the first match, so Now wins a tie
@@ -390,7 +392,6 @@ private fun TimeChips(
                 label = { Text(if (index == 0) "Now" else chipLabel(choice, use24Hour)) }
             )
         }
-        FilterChip(selected = chosen == -1, onClick = onOther, label = { Text("Other…") })
     }
 }
 
@@ -500,6 +501,38 @@ private fun AddEventActivityPreview() {
             ),
             selectedPayerId = "me",
             selectedPayerNickname = "Alice",
+            errorMessage = null,
+            isLoading = false,
+            onSave = {},
+            onBack = {}
+        )
+    }
+}
+
+/** A small phone: the four time chips fit one line. */
+@Preview(showBackground = true, widthDp = 360, heightDp = 640)
+@Composable
+private fun AddEventActivitySmallPhonePreview() {
+    TravelnoteTheme {
+        AddEventContent(
+            isEditMode = false,
+            eventType = EventType.ACTIVITY,
+            onEventTypeChange = {},
+            time = "14:30",
+            nowChoice = "14:30",
+            onTimeChange = {},
+            departFrom = "",
+            onDepartFromChange = {},
+            arriveAt = "",
+            onArriveAtChange = {},
+            carrier = "",
+            onCarrierChange = {},
+            title = "Visit Eiffel Tower",
+            onTitleChange = {},
+            locationName = "Champ de Mars",
+            placeAddress = "5 Avenue Anatole France, Paris",
+            cost = "25.00",
+            onCostChange = {},
             errorMessage = null,
             isLoading = false,
             onSave = {},

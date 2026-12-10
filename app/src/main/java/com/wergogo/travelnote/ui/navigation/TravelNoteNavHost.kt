@@ -26,6 +26,7 @@ import com.wergogo.travelnote.ui.addevent.AddEventScreen
 import com.wergogo.travelnote.ui.addexpense.AddExpenseSheet
 import com.wergogo.travelnote.ui.addnote.AddNoteSheet
 import com.wergogo.travelnote.ui.changepassword.ChangePasswordScreen
+import com.wergogo.travelnote.ui.tripmap.TripMapScreen
 
 @Composable
 fun TravelNoteNavHost(
@@ -145,9 +146,17 @@ fun TravelNoteNavHost(
                 },
                 onEditTrip = { navController.navigate(Screen.EditTrip.route(tripId)) },
                 onMembersClick = { navController.navigate(Screen.Members.route(tripId)) },
+                onMapClick = { navController.navigate(Screen.TripMap.route(tripId)) },
                 onTripGone = backToTrips,
                 onBack = { navController.popBackStack() }
             )
+        }
+        composable(
+            route = Screen.TripMap.route,
+            arguments = listOf(navArgument("tripId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val tripId = backStackEntry.arguments?.getString("tripId") ?: return@composable
+            TripMapScreen(tripId = tripId, onBack = { navController.popBackStack() })
         }
         composable(
             route = Screen.EditTrip.route,

@@ -85,6 +85,7 @@ fun TripOverviewScreen(
     onDayClick: (dateKey: String) -> Unit,
     onEditTrip: () -> Unit,
     onMembersClick: () -> Unit,
+    onMapClick: () -> Unit,
     onTripGone: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -111,6 +112,7 @@ fun TripOverviewScreen(
         onDayClick = onDayClick,
         onEditTrip = onEditTrip,
         onMembersClick = onMembersClick,
+        onMapClick = onMapClick,
         onTripGone = onTripGone,
         onBack = onBack
     )

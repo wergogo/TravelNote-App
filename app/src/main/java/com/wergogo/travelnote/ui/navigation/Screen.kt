@@ -25,6 +25,9 @@ sealed class Screen(val route: String) {
             return if (eventId != null) "$base?eventId=$eventId" else base
         }
     }
+    object TripMap : Screen("trip/{tripId}/map") {
+        fun route(tripId: String) = "trip/$tripId/map"
+    }
     object Members : Screen("trip/{tripId}/members") {
         fun route(tripId: String) = "trip/$tripId/members"
     }

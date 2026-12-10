@@ -12,6 +12,7 @@ import com.wergogo.travelnote.util.amountInputText
 import com.wergogo.travelnote.util.parseAmount
 import com.wergogo.travelnote.util.tripDatesError
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class EditTripViewModel(
@@ -28,6 +29,10 @@ class EditTripViewModel(
     var coverId by mutableStateOf("cover_mountains")
     var isLoading by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
+    /** True once [submit] has saved; the screen then closes. */
+    var saved by mutableStateOf(false)
+        private set
+    private var saveJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -42,6 +47,15 @@ class EditTripViewModel(
                 coverId = trip.coverId
             }
         }
+    }
+
+    /**
+     * Saves in the ViewModel's scope, so turning the phone or leaving the screen doesn't cancel
+     * it, and a second tap while saving does nothing. [saved] turns true when it worked.
+     */
+    fun submit() {
+        if (saved || saveJob?.isActive == true) return
+        saveJob = viewModelScope.launch { saved = saveChanges() }
     }
 
     suspend fun saveChanges(): Boolean {

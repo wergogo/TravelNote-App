@@ -4,11 +4,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.wergogo.travelnote.data.model.TripDraft
 import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.data.repository.TripRepository
 import com.wergogo.travelnote.util.parseAmount
 import com.wergogo.travelnote.util.tripDatesError
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 class CreateTripViewModel(
     private val tripRepo: TripRepository
@@ -23,6 +26,19 @@ class CreateTripViewModel(
     var coverId by mutableStateOf("cover_mountains")
     var isLoading by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
+    /** The new trip's id once [submit] has created it; the screen then opens the trip. */
+    var createdTripId by mutableStateOf<String?>(null)
+        private set
+    private var createJob: Job? = null
+
+    /**
+     * Creates the trip in the ViewModel's scope, so turning the phone doesn't cancel it, and a
+     * second tap while it runs doesn't create a second trip.
+     */
+    fun submit() {
+        if (createdTripId != null || createJob?.isActive == true) return
+        createJob = viewModelScope.launch { createdTripId = createTrip() }
+    }
 
     // returns tripId on success, null on failure
     suspend fun createTrip(): String? {

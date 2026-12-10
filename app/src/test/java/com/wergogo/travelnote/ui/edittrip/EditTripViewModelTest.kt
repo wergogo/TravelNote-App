@@ -210,4 +210,35 @@ class EditTripViewModelTest {
         assertNotNull(vm.errorMessage)
         assertNull(trips.lastUpdate)
     }
+
+    // ---- submitting ----
+
+    @Test
+    fun `submitting saves once even when tapped twice, then reports it saved`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        trips.gate = gate
+        val vm = viewModel().also { advanceUntilIdle() }   // the trip is loaded
+
+        vm.submit()
+        vm.submit()
+        runCurrent()
+        assertFalse(vm.saved)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, trips.updateCalls)
+        assertTrue(vm.saved)
+    }
+
+    @Test
+    fun `a failed submit stays on the form with the error`() = runTest {
+        trips.updateResult = Result.failure(Exception("offline"))
+        val vm = viewModel().also { advanceUntilIdle() }   // the trip is loaded
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertFalse(vm.saved)
+        assertEquals("offline", vm.errorMessage)
+    }
 }

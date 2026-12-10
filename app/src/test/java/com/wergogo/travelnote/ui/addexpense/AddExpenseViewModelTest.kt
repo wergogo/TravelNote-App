@@ -354,4 +354,35 @@ class AddExpenseViewModelTest {
             assertEquals("'$input'", expected, days.lastExpenseDraft!!.amount, 0.0)
         }
     }
+
+    // ---- submitting ----
+
+    @Test
+    fun `submitting saves once even when tapped twice, then reports it saved`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        days.gate = gate
+        val vm = addViewModel().apply { amount = "12.50" }
+
+        vm.submit()
+        vm.submit()
+        runCurrent()
+        assertFalse(vm.saved)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, days.addExpenseCalls)
+        assertTrue(vm.saved)
+    }
+
+    @Test
+    fun `a failed submit stays on the form with the error`() = runTest {
+        days.addExpenseResult = Result.failure(Exception("offline"))
+        val vm = addViewModel().apply { amount = "12.50" }
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertFalse(vm.saved)
+        assertEquals("offline", vm.errorMessage)
+    }
 }

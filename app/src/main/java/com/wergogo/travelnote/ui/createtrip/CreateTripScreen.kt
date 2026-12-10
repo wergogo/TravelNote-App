@@ -27,10 +27,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +51,6 @@ import com.wergogo.travelnote.ui.components.CurrencyPicker
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.DefaultImages
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,7 +62,7 @@ fun CreateTripScreen(
     val vm: CreateTripViewModel = viewModel {
         CreateTripViewModel(app.container.tripRepository)
     }
-    val coroutineScope = rememberCoroutineScope()
+    LaunchedEffect(vm.createdTripId) { vm.createdTripId?.let(onTripCreated) }
     var showCoverPicker by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf<String?>(null) }  // "start" or "end"
 
@@ -87,12 +86,7 @@ fun CreateTripScreen(
         errorMessage = vm.errorMessage,
         isLoading = vm.isLoading,
         buttonText = "Create Trip",
-        onSubmit = {
-            coroutineScope.launch {
-                val id = vm.createTrip()
-                if (id != null) onTripCreated(id)
-            }
-        },
+        onSubmit = vm::submit,
         onCoverClick = { showCoverPicker = true },
         onBack = onBack
     )

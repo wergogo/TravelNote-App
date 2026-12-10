@@ -4,8 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.wergogo.travelnote.data.model.NoteDraft
 import com.wergogo.travelnote.data.repository.DayRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 class AddNoteViewModel(
     private val dayRepo: DayRepository,
@@ -16,6 +19,19 @@ class AddNoteViewModel(
     var text by mutableStateOf("")
     var isLoading by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
+    /** True once [submit] has saved; the screen then closes. */
+    var saved by mutableStateOf(false)
+        private set
+    private var saveJob: Job? = null
+
+    /**
+     * Saves in the ViewModel's scope, so turning the phone or leaving the screen doesn't cancel
+     * it, and a second tap while saving does nothing. [saved] turns true when it worked.
+     */
+    fun submit() {
+        if (saved || saveJob?.isActive == true) return
+        saveJob = viewModelScope.launch { saved = save() }
+    }
 
     suspend fun save(): Boolean {
         if (text.isBlank()) { errorMessage = "Note cannot be empty"; return false }

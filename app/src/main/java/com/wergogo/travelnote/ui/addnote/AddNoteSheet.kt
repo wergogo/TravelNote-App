@@ -12,7 +12,6 @@ import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
-import kotlinx.coroutines.launch
 
 @Composable
 fun AddNoteSheet(
@@ -25,14 +24,14 @@ fun AddNoteSheet(
     val vm: AddNoteViewModel = viewModel(key = "$tripId/$dateKey") {
         AddNoteViewModel(app.container.dayRepository, tripId, dateKey)
     }
-    val coroutineScope = rememberCoroutineScope()
+    LaunchedEffect(vm.saved) { if (vm.saved) onSaved() }
 
     AddNoteContent(
         text = vm.text,
         onTextChange = { vm.text = it },
         errorMessage = vm.errorMessage,
         isLoading = vm.isLoading,
-        onSave = { coroutineScope.launch { if (vm.save()) onSaved() } },
+        onSave = vm::submit,
         onBack = onBack
     )
 }

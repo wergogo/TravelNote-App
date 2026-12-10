@@ -7,6 +7,7 @@ import com.wergogo.travelnote.data.model.NoteDraft
 import com.wergogo.travelnote.repository.FakeDayRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -93,5 +94,36 @@ class AddNoteViewModelTest {
         assertTrue(vm.save())
 
         assertNull(vm.errorMessage)
+    }
+
+    // ---- submitting ----
+
+    @Test
+    fun `submitting saves once even when tapped twice, then reports it saved`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        days.gate = gate
+        vm.text = "Buy tickets"
+
+        vm.submit()
+        vm.submit()
+        runCurrent()
+        assertFalse(vm.saved)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, days.addNoteCalls)
+        assertTrue(vm.saved)
+    }
+
+    @Test
+    fun `a failed submit stays on the form with the error`() = runTest {
+        days.addNoteResult = Result.failure(Exception("offline"))
+        vm.text = "Buy tickets"
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertFalse(vm.saved)
+        assertEquals("offline", vm.errorMessage)
     }
 }

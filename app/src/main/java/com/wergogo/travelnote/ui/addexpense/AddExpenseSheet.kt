@@ -26,7 +26,6 @@ import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.expenseCategoryOptions
 import com.wergogo.travelnote.ui.places.PlacePickerDialog
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
-import kotlinx.coroutines.launch
 
 @Composable
 fun AddExpenseSheet(
@@ -45,8 +44,8 @@ fun AddExpenseSheet(
             tripId, dateKey, expenseId
         )
     }
-    val coroutineScope = rememberCoroutineScope()
     val members by vm.members.collectAsState()
+    LaunchedEffect(vm.saved) { if (vm.saved) onSaved() }
 
     var choosingPlace by rememberSaveable { mutableStateOf(false) }
     if (choosingPlace) {
@@ -74,7 +73,7 @@ fun AddExpenseSheet(
         isLoading = vm.isLoading,
         onChoosePlace = { choosingPlace = true },
         onClearPlace = vm::clearPlace,
-        onSave = { coroutineScope.launch { if (vm.save()) onSaved() } },
+        onSave = vm::submit,
         onBack = onBack
     )
 }

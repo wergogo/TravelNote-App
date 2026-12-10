@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class AddExpenseViewModel(
@@ -38,6 +39,10 @@ class AddExpenseViewModel(
     var placeAddress by mutableStateOf("")
     var isLoading by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
+    /** True once [submit] has saved; the screen then closes. */
+    var saved by mutableStateOf(false)
+        private set
+    private var saveJob: Job? = null
 
     // Payer selection
     private val _members = MutableStateFlow<List<Member>>(emptyList())
@@ -103,6 +108,15 @@ class AddExpenseViewModel(
         lng = null
         placeLabel = ""
         placeAddress = ""
+    }
+
+    /**
+     * Saves in the ViewModel's scope, so turning the phone or leaving the screen doesn't cancel
+     * it, and a second tap while saving does nothing. [saved] turns true when it worked.
+     */
+    fun submit() {
+        if (saved || saveJob?.isActive == true) return
+        saveJob = viewModelScope.launch { saved = save() }
     }
 
     suspend fun save(): Boolean {

@@ -9,6 +9,7 @@ import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.repository.FakeTripRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -234,5 +235,36 @@ class CreateTripViewModelTest {
 
         assertNotNull(vm.errorMessage)
         assertEquals(0, trips.createCalls)
+    }
+
+    // ---- submitting ----
+
+    @Test
+    fun `submitting creates the trip once even when tapped twice, then gives the trip's id`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        trips.gate = gate
+        fillValidForm()
+
+        vm.submit()
+        vm.submit()
+        runCurrent()
+        assertNull(vm.createdTripId)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, trips.createCalls)
+        assertEquals("trip-1", vm.createdTripId)
+    }
+
+    @Test
+    fun `a failed submit stays on the form with the error`() = runTest {
+        trips.createResult = Result.failure(Exception("offline"))
+        fillValidForm()
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertNull(vm.createdTripId)
+        assertEquals("offline", vm.errorMessage)
     }
 }

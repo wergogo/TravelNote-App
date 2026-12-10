@@ -186,6 +186,7 @@ fun TravelNoteNavHost(
                 onAddExpense = { navController.navigate("expense/$tripId/$dateKey") },
                 onEditExpense = { expenseId -> navController.navigate("expense/$tripId/$dateKey?expenseId=$expenseId") },
                 onAddNote = { navController.navigate("note/$tripId/$dateKey") },
+                onEditNote = { noteId -> navController.navigate("note/$tripId/$dateKey?noteId=$noteId") },
                 onOpenDay = { otherDay ->
                     // Hop to another day in place, so Back still returns to the trip page.
                     navController.navigate(Screen.DayDetail.route(tripId, otherDay)) {
@@ -254,17 +255,24 @@ fun TravelNoteNavHost(
             )
         }
         composable(
-            route = "note/{tripId}/{dateKey}",
+            route = "note/{tripId}/{dateKey}?noteId={noteId}",
             arguments = listOf(
                 navArgument("tripId") { type = NavType.StringType },
-                navArgument("dateKey") { type = NavType.StringType }
+                navArgument("dateKey") { type = NavType.StringType },
+                navArgument("noteId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
             )
         ) { backStackEntry ->
             val tripId = backStackEntry.arguments?.getString("tripId") ?: return@composable
             val dateKey = backStackEntry.arguments?.getString("dateKey") ?: return@composable
+            val noteId = backStackEntry.arguments?.getString("noteId")
             AddNoteSheet(
                 tripId = tripId,
                 dateKey = dateKey,
+                noteId = noteId,
                 onSaved = { navController.popBackStack() },
                 onBack = { navController.popBackStack() }
             )

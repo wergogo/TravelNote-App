@@ -183,17 +183,23 @@ class FirebaseDayRepository(
     override suspend fun addNote(
         tripId: String, dateKey: String, draft: NoteDraft
     ): Result<Unit> = try {
-        val author = currentAuthor()
-        dayRef(tripId, dateKey).collection("notes").add(
-            mapOf(
-                "text" to draft.text,
-                "authorId" to author.first,
-                "authorNickname" to author.second,
-                "authorAvatarId" to author.third,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "createdBy" to auth.currentUser?.uid
-            )
-        ).await()
+        val notes = dayRef(tripId, dateKey).collection("notes")
+        if (draft.noteId != null) {
+            // An edit changes the words only: the rules keep a note's author and createdBy fixed.
+            notes.document(draft.noteId).set(mapOf("text" to draft.text), SetOptions.merge()).await()
+        } else {
+            val author = currentAuthor()
+            notes.add(
+                mapOf(
+                    "text" to draft.text,
+                    "authorId" to author.first,
+                    "authorNickname" to author.second,
+                    "authorAvatarId" to author.third,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "createdBy" to auth.currentUser?.uid
+                )
+            ).await()
+        }
         Result.success(Unit)
     } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
 

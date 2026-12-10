@@ -1,10 +1,18 @@
 package com.wergogo.travelnote.ui.addnote
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -17,16 +25,18 @@ import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 fun AddNoteSheet(
     tripId: String,
     dateKey: String,
+    noteId: String?,
     onSaved: () -> Unit,
     onBack: () -> Unit
 ) {
     val app = LocalContext.current.applicationContext as TravelNoteApplication
-    val vm: AddNoteViewModel = viewModel(key = "$tripId/$dateKey") {
-        AddNoteViewModel(app.container.dayRepository, tripId, dateKey)
+    val vm: AddNoteViewModel = viewModel(key = "$tripId/$dateKey/${noteId ?: "new"}") {
+        AddNoteViewModel(app.container.dayRepository, tripId, dateKey, noteId)
     }
     LaunchedEffect(vm.saved) { if (vm.saved) onSaved() }
 
     AddNoteContent(
+        isEditMode = vm.isEditMode,
         text = vm.text,
         onTextChange = { vm.text = it },
         errorMessage = vm.errorMessage,
@@ -36,8 +46,13 @@ fun AddNoteSheet(
     )
 }
 
+/**
+ * Writing a note, or changing one ([isEditMode]). The field takes focus so the keyboard comes up
+ * at once, starts sentences with a capital, and grows with the text.
+ */
 @Composable
 internal fun AddNoteContent(
+    isEditMode: Boolean = false,
     text: String,
     onTextChange: (String) -> Unit,
     errorMessage: String?,
@@ -45,24 +60,39 @@ internal fun AddNoteContent(
     onSave: () -> Unit,
     onBack: () -> Unit
 ) {
+    // The field keeps its own cursor. A note being edited can arrive after the form opens; its
+    // text then replaces the empty field with the cursor at the end, ready to add to.
+    var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    LaunchedEffect(text) {
+        if (text != field.text) field = TextFieldValue(text, TextRange(text.length))
+    }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+
     Scaffold(
-        topBar = { AppTopBar("Add Note", onBack = onBack) }
+        topBar = { AppTopBar(if (isEditMode) "Edit note" else "New note", onBack = onBack) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .padding(innerPadding)
-                .padding(16.dp)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             OutlinedTextField(
-                value = text,
-                onValueChange = onTextChange,
-                label = { Text("Write your note...") },
+                value = field,
+                onValueChange = {
+                    field = it
+                    onTextChange(it.text)
+                },
+                label = { Text("Note") },
+                placeholder = { Text("Write a note…") },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                minLines = 6,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp),
-                maxLines = 10
+                    .focusRequester(focus)
             )
 
             if (errorMessage != null) {
@@ -74,7 +104,7 @@ internal fun AddNoteContent(
             }
 
             PrimaryButton(
-                text = "Save Note",
+                text = "Save note",
                 enabled = !isLoading,
                 onClick = onSave
             )
@@ -103,6 +133,23 @@ private fun AddNoteSheetEmptyPreview() {
     TravelnoteTheme {
         AddNoteContent(
             text = "",
+            onTextChange = {},
+            errorMessage = null,
+            isLoading = false,
+            onSave = {},
+            onBack = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun EditNotePreview() {
+    TravelnoteTheme {
+        AddNoteContent(
+            isEditMode = true,
+            text = "Bring cash for the colectivo back. The last one leaves the ruins at 5 PM, " +
+                "and drivers don't take cards.\n\nAsk the hotel for small change in the morning.",
             onTextChange = {},
             errorMessage = null,
             isLoading = false,

@@ -8,12 +8,14 @@ import androidx.lifecycle.viewModelScope
 import com.wergogo.travelnote.data.model.NoteDraft
 import com.wergogo.travelnote.data.repository.DayRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class AddNoteViewModel(
     private val dayRepo: DayRepository,
     private val tripId: String,
-    private val dateKey: String
+    private val dateKey: String,
+    private val editNoteId: String? = null   // null = writing a new note
 ) : ViewModel() {
 
     var text by mutableStateOf("")
@@ -23,6 +25,19 @@ class AddNoteViewModel(
     var saved by mutableStateOf(false)
         private set
     private var saveJob: Job? = null
+
+    val isEditMode: Boolean get() = editNoteId != null
+
+    init {
+        // Editing: start from the note's words.
+        if (editNoteId != null) {
+            viewModelScope.launch {
+                dayRepo.observeNotes(tripId, dateKey).first()
+                    .find { it.id == editNoteId }
+                    ?.let { text = it.text }
+            }
+        }
+    }
 
     /**
      * Saves in the ViewModel's scope, so turning the phone or leaving the screen doesn't cancel
@@ -37,7 +52,7 @@ class AddNoteViewModel(
         if (text.isBlank()) { errorMessage = "Note cannot be empty"; return false }
         isLoading = true
         errorMessage = null
-        val result = dayRepo.addNote(tripId, dateKey, NoteDraft(text.trim()))
+        val result = dayRepo.addNote(tripId, dateKey, NoteDraft(text.trim(), noteId = editNoteId))
         isLoading = false
         if (result.isFailure) {
             errorMessage = result.exceptionOrNull()?.message ?: "Failed to save note"

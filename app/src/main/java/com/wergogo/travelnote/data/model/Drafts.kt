@@ -50,5 +50,6 @@ data class ExpenseDraft(
 )
 
 data class NoteDraft(
-    val text: String
+    val text: String,
+    val noteId: String? = null   // null = add, non-null = edit existing; its author stays the same
 )

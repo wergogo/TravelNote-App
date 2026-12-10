@@ -111,6 +111,7 @@ fun DayDetailScreen(
     onAddExpense: () -> Unit,
     onEditExpense: (expenseId: String) -> Unit,
     onAddNote: () -> Unit,
+    onEditNote: (noteId: String) -> Unit,
     onOpenDay: (dateKey: String) -> Unit,
     onTripGone: () -> Unit,
     onBack: () -> Unit
@@ -139,6 +140,7 @@ fun DayDetailScreen(
         onAddExpense = onAddExpense,
         onEditExpense = onEditExpense,
         onAddNote = onAddNote,
+        onEditNote = onEditNote,
         onDeleteEntries = vm::deleteEntries,
         deleteMessage = deleteMessage,
         onDeleteMessageShown = vm::clearDeleteMessage,
@@ -170,6 +172,7 @@ internal fun DayDetailContent(
     onEditExpense: (expenseId: String) -> Unit,
     onAddNote: () -> Unit,
     onDeleteEntries: (List<String>) -> Unit,
+    onEditNote: (noteId: String) -> Unit = {},
     loading: Boolean = false,
     deleteMessage: String? = null,
     onDeleteMessageShown: () -> Unit = {},
@@ -349,7 +352,7 @@ internal fun DayDetailContent(
                                     HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
                                 }
                                 val key = EntryKeys.note(note.id)
-                                EntryRow(selecting, key in selected, onClick = { tap(key) {} }, onLongClick = { longPress(key) }) {
+                                EntryRow(selecting, key in selected, onClick = { tap(key) { onEditNote(note.id) } }, onLongClick = { longPress(key) }) {
                                     Column(Modifier.weight(1f)) {
                                         Text(note.text, style = MaterialTheme.typography.bodyMedium)
                                         AuthorTag(note.authorAvatarId, note.authorNickname, note.createdAt)

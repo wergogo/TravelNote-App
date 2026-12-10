@@ -3,6 +3,7 @@
 package com.wergogo.travelnote.ui.addnote
 
 import com.wergogo.travelnote.MainDispatcherRule
+import com.wergogo.travelnote.data.model.Note
 import com.wergogo.travelnote.data.model.NoteDraft
 import com.wergogo.travelnote.repository.FakeDayRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -94,6 +95,34 @@ class AddNoteViewModelTest {
         assertTrue(vm.save())
 
         assertNull(vm.errorMessage)
+    }
+
+    // ---- editing ----
+
+    @Test
+    fun `editing starts from the note's words and saves them under its id`() = runTest {
+        days.setNotes("t1", "2025-05-02", listOf(Note(id = "n1", text = "Bring cash")))
+        val editing = AddNoteViewModel(days, "t1", "2025-05-02", editNoteId = "n1")
+        advanceUntilIdle()
+
+        assertTrue(editing.isEditMode)
+        assertEquals("Bring cash", editing.text)
+
+        editing.text = "  Bring cash for the bus  "
+        assertTrue(editing.save())
+
+        assertEquals(NoteDraft("Bring cash for the bus", noteId = "n1"), days.lastNoteDraft)
+        assertEquals(listOf(FakeDayRepository.Target("t1", "2025-05-02")), days.noteWrites)
+    }
+
+    @Test
+    fun `a new note is saved without an id`() = runTest {
+        assertFalse(vm.isEditMode)
+        vm.text = "Buy tickets"
+
+        vm.save()
+
+        assertNull(days.lastNoteDraft?.noteId)
     }
 
     // ---- submitting ----

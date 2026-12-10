@@ -57,7 +57,7 @@ internal fun JoinTripContent(
     onBack: () -> Unit
 ) {
     Scaffold(
-        topBar = { AppTopBar("Join a Trip", onBack = onBack) }
+        topBar = { AppTopBar("Join a trip", onBack = onBack) }
     ) { innerPadding ->
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -76,7 +76,7 @@ internal fun JoinTripContent(
             OutlinedTextField(
                 value = joinCode,
                 onValueChange = onCodeChange,
-                label = { Text("Join Code") },
+                label = { Text("Join code") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                 modifier = Modifier.fillMaxWidth()
@@ -89,7 +89,7 @@ internal fun JoinTripContent(
                 )
             }
             PrimaryButton(
-                text = "Join Trip",
+                text = "Join trip",
                 enabled = !isLoading,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = onJoin

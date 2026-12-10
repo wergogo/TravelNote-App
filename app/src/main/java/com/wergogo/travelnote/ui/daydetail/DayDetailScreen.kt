@@ -386,7 +386,8 @@ private fun ConfirmDelete(title: String, text: String, onConfirm: () -> Unit, on
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        // The buttons say what they do: delete, or keep the entries.
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Keep") } }
     )
 }
 

@@ -37,7 +37,7 @@ fun EditTripScreen(
     var showDatePicker by remember { mutableStateOf<String?>(null) }  // "start" or "end"
 
     TripFormContent(
-        title = "Edit Trip",
+        title = "Edit trip",
         coverId = vm.coverId,
         name = vm.name,
         onNameChange = { vm.name = it },
@@ -55,7 +55,7 @@ fun EditTripScreen(
         onVisibilityChange = { vm.visibility = it },
         errorMessage = vm.errorMessage,
         isLoading = vm.isLoading,
-        buttonText = "Save Changes",
+        buttonText = "Save changes",
         onSubmit = vm::submit,
         onCoverClick = { showCoverPicker = true },
         onBack = onBack
@@ -103,7 +103,7 @@ fun EditTripScreen(
 private fun EditTripScreenPreview() {
     TravelnoteTheme {
         TripFormContent(
-            title = "Edit Trip",
+            title = "Edit trip",
             coverId = "cover_city",
             name = "Summer in Paris",
             onNameChange = {},
@@ -121,7 +121,7 @@ private fun EditTripScreenPreview() {
             onVisibilityChange = {},
             errorMessage = null,
             isLoading = false,
-            buttonText = "Save Changes",
+            buttonText = "Save changes",
             onSubmit = {},
             onCoverClick = {},
             onBack = {}

@@ -56,7 +56,7 @@ fun MembersScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete Trip?") },
+            title = { Text("Delete this trip?") },
             text = { Text("This will permanently delete the trip for all members.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -65,7 +65,7 @@ fun MembersScreen(
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteDialog = false }) { Text("Keep") }
             }
         )
     }
@@ -73,7 +73,7 @@ fun MembersScreen(
     if (showLeaveDialog) {
         AlertDialog(
             onDismissRequest = { showLeaveDialog = false },
-            title = { Text("Leave Trip?") },
+            title = { Text("Leave this trip?") },
             text = { Text("You will no longer have access to this trip.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -82,7 +82,7 @@ fun MembersScreen(
                 }) { Text("Leave") }
             },
             dismissButton = {
-                TextButton(onClick = { showLeaveDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showLeaveDialog = false }) { Text("Stay") }
             }
         )
     }
@@ -144,7 +144,7 @@ internal fun MembersContent(
                 item {
                     ElevatedCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
-                            Text("Join Code", style = MaterialTheme.typography.titleSmall)
+                            Text("Join code", style = MaterialTheme.typography.titleSmall)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = joinCode,
@@ -223,7 +223,7 @@ internal fun MembersContent(
                                     contentColor = MaterialTheme.colorScheme.error
                                 )
                             ) {
-                                Text(if (busy) "Deleting…" else "Delete Trip")
+                                Text(if (busy) "Deleting…" else "Delete trip")
                             }
                         } else {
                             OutlinedButton(
@@ -231,7 +231,7 @@ internal fun MembersContent(
                                 enabled = !busy,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(if (busy) "Leaving…" else "Leave Trip")
+                                Text(if (busy) "Leaving…" else "Leave trip")
                             }
                         }
                     }

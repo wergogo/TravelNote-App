@@ -101,7 +101,7 @@ internal fun ChangePasswordContent(
     var confirmPasswordVisible by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = { AppTopBar(title = "Change Password", onBack = onBack) },
+        topBar = { AppTopBar(title = "Change password", onBack = onBack) },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Column(
@@ -123,7 +123,7 @@ internal fun ChangePasswordContent(
             OutlinedTextField(
                 value = currentPassword,
                 onValueChange = onCurrentPasswordChange,
-                label = { Text("Current Password") },
+                label = { Text("Current password") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = if (currentPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 singleLine = true,
@@ -143,7 +143,7 @@ internal fun ChangePasswordContent(
             OutlinedTextField(
                 value = newPassword,
                 onValueChange = onNewPasswordChange,
-                label = { Text("New Password") },
+                label = { Text("New password") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = if (newPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 singleLine = true,
@@ -163,7 +163,7 @@ internal fun ChangePasswordContent(
             OutlinedTextField(
                 value = confirmPassword,
                 onValueChange = onConfirmPasswordChange,
-                label = { Text("Confirm New Password") },
+                label = { Text("Confirm new password") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 singleLine = true,
@@ -190,7 +190,7 @@ internal fun ChangePasswordContent(
             Spacer(Modifier.height(24.dp))
 
             PrimaryButton(
-                text = "Change Password",
+                text = "Change password",
                 onClick = onChangePassword,
                 enabled = !isLoading
             )

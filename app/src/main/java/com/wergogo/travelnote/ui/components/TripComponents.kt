@@ -217,7 +217,7 @@ fun TripUnavailable(onBackToTrips: () -> Unit, modifier: Modifier = Modifier.fil
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         EmptyState(
             message = "This trip is no longer available. It may have been deleted, or you're no longer a member.",
-            action = { PrimaryButton(text = "Back to My Trips", onClick = onBackToTrips) }
+            action = { PrimaryButton(text = "Back to my trips", onClick = onBackToTrips) }
         )
     }
 }

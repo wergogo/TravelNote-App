@@ -164,7 +164,7 @@ internal fun PlacePickerContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Where was this?") },
+                title = { Text("Choose a place") },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
                 },

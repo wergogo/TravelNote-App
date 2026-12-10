@@ -137,7 +137,7 @@ internal fun ProfileContent(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit Avatar",
+                        contentDescription = "Change avatar",
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -148,7 +148,7 @@ internal fun ProfileContent(
             OutlinedTextField(
                 value = editNickname,
                 onValueChange = onNicknameChange,
-                label = { Text("Display Name") },
+                label = { Text("Display name") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -163,7 +163,7 @@ internal fun ProfileContent(
             }
 
             PrimaryButton(
-                text = "Save Changes",
+                text = "Save changes",
                 onClick = onSave,
                 enabled = !isLoading
             )
@@ -171,14 +171,14 @@ internal fun ProfileContent(
             Spacer(modifier = Modifier.height(4.dp))
 
             TnTextButton(
-                text = "Change Password",
+                text = "Change password",
                 onClick = onChangePassword
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
             SecondaryButton(
-                text = "Sign Out",
+                text = "Sign out",
                 onClick = onLogout
             )
 

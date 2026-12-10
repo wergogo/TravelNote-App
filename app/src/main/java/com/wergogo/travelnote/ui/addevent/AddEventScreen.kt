@@ -176,7 +176,7 @@ internal fun AddEventContent(
     Scaffold(
         topBar = {
             AppTopBar(
-                title = if (isEditMode) "Edit Event" else "New Event",
+                title = if (isEditMode) "Edit plan" else "New plan",
                 onBack = onBack
             )
         }
@@ -189,7 +189,7 @@ internal fun AddEventContent(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 1. Type selector
-            Text("Event type", style = MaterialTheme.typography.labelLarge)
+            Text("Type", style = MaterialTheme.typography.labelLarge)
             OptionGrid(
                 options = eventTypeOptions(),
                 selected = eventType,
@@ -283,7 +283,7 @@ internal fun AddEventContent(
                 OutlinedTextField(
                     value = title,
                     onValueChange = onTitleChange,
-                    label = { Text("Activity Title") },
+                    label = { Text("Title") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -326,7 +326,7 @@ internal fun AddEventContent(
 
             // 8. Save button
             PrimaryButton(
-                text = "Save Event",
+                text = "Save plan",
                 enabled = !isLoading,
                 onClick = onSave
             )

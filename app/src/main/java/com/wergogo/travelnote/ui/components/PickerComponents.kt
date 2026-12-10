@@ -58,7 +58,7 @@ fun AvatarPicker(
         sheetState = sheetState
     ) {
         Text(
-            text = "Choose Avatar",
+            text = "Choose an avatar",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier
                 .padding(horizontal = 16.dp)
@@ -119,7 +119,7 @@ fun CoverPicker(
         sheetState = sheetState
     ) {
         Text(
-            text = "Choose Trip Cover",
+            text = "Choose a cover",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier
                 .padding(horizontal = 16.dp)

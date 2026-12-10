@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,11 +19,11 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -67,7 +69,7 @@ fun CreateTripScreen(
     var showDatePicker by remember { mutableStateOf<String?>(null) }  // "start" or "end"
 
     TripFormContent(
-        title = "New Trip",
+        title = "New trip",
         coverId = vm.coverId,
         name = vm.name,
         onNameChange = { vm.name = it },
@@ -85,7 +87,7 @@ fun CreateTripScreen(
         onVisibilityChange = { vm.visibility = it },
         errorMessage = vm.errorMessage,
         isLoading = vm.isLoading,
-        buttonText = "Create Trip",
+        buttonText = "Create trip",
         onSubmit = vm::submit,
         onCoverClick = { showCoverPicker = true },
         onBack = onBack
@@ -182,14 +184,14 @@ internal fun TripFormContent(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(8.dp)
-                ) { Text("Change Cover", color = Color.White) }
+                ) { Text("Change cover", color = Color.White) }
             }
 
             // 2. Trip name
             OutlinedTextField(
                 value = name,
                 onValueChange = onNameChange,
-                label = { Text("Trip Name") },
+                label = { Text("Trip name") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -256,19 +258,28 @@ internal fun TripFormContent(
                 )
             }
 
-            // 6. Visibility toggle
-            Text("Allow others to join", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = visibility == TripVisibility.OPEN,
-                    onClick = { onVisibilityChange(TripVisibility.OPEN) },
-                    label = { Text("Open") }
-                )
-                FilterChip(
-                    selected = visibility == TripVisibility.LOCKED,
-                    onClick = { onVisibilityChange(TripVisibility.LOCKED) },
-                    label = { Text("Private") }
-                )
+            // 6. Who can join: one switch that says what it allows. The whole row toggles it.
+            val open = visibility == TripVisibility.OPEN
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = open,
+                        role = Role.Switch,
+                        onValueChange = { onVisibilityChange(if (it) TripVisibility.OPEN else TripVisibility.LOCKED) }
+                    )
+                    .padding(vertical = 4.dp)
+            ) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Others can join with the code", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "The code is on the trip's Members page.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = open, onCheckedChange = null)
             }
 
             // 7. Error message
@@ -295,7 +306,7 @@ internal fun TripFormContent(
 private fun CreateTripScreenPreview() {
     TravelnoteTheme {
         TripFormContent(
-            title = "New Trip",
+            title = "New trip",
             coverId = "cover_beach",
             name = "Summer Vacation",
             onNameChange = {},
@@ -313,7 +324,7 @@ private fun CreateTripScreenPreview() {
             onVisibilityChange = {},
             errorMessage = null,
             isLoading = false,
-            buttonText = "Create Trip",
+            buttonText = "Create trip",
             onSubmit = {},
             onCoverClick = {},
             onBack = {}
@@ -326,7 +337,7 @@ private fun CreateTripScreenPreview() {
 private fun CreateTripScreenEmptyPreview() {
     TravelnoteTheme {
         TripFormContent(
-            title = "New Trip",
+            title = "New trip",
             coverId = "cover_mountains",
             name = "",
             onNameChange = {},
@@ -344,7 +355,7 @@ private fun CreateTripScreenEmptyPreview() {
             onVisibilityChange = {},
             errorMessage = null,
             isLoading = false,
-            buttonText = "Create Trip",
+            buttonText = "Create trip",
             onSubmit = {},
             onCoverClick = {},
             onBack = {}

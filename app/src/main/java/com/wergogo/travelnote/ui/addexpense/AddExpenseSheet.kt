@@ -102,7 +102,7 @@ internal fun AddExpenseContent(
     Scaffold(
         topBar = {
             AppTopBar(
-                if (isEditMode) "Edit Expense" else "Add Expense",
+                if (isEditMode) "Edit expense" else "New expense",
                 onBack = onBack
             )
         }
@@ -171,7 +171,7 @@ internal fun AddExpenseContent(
 
             // Save button
             PrimaryButton(
-                text = if (isEditMode) "Save Expense" else "Add Expense",
+                text = if (isEditMode) "Save" else "Add expense",
                 enabled = !isLoading,
                 onClick = onSave
             )

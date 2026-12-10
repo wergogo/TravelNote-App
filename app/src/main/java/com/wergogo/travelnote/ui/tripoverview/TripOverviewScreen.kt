@@ -65,8 +65,8 @@ import com.wergogo.travelnote.ui.components.EmptyState
 import com.wergogo.travelnote.ui.components.LocalUse24HourClock
 import com.wergogo.travelnote.ui.components.MemberAvatarRow
 import com.wergogo.travelnote.ui.components.TripUnavailable
-import com.wergogo.travelnote.ui.components.color
 import com.wergogo.travelnote.ui.components.icon
+import com.wergogo.travelnote.ui.components.iconColor
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.ui.theme.Warning
 import com.wergogo.travelnote.util.DefaultImages
@@ -230,7 +230,8 @@ private fun TripHeadline(trip: Trip, phase: TripPhase?) {
         if (phase != null) {
             val (container, content) = when (phase) {
                 is TripPhase.During -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
-                is TripPhase.Before -> MaterialTheme.colorScheme.secondary to MaterialTheme.colorScheme.onSecondary
+                // Light coral with dark words: white on full coral is too faint to read.
+                is TripPhase.Before -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
                 is TripPhase.After -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
             }
             Surface(color = container, contentColor = content, shape = CircleShape, modifier = Modifier.padding(top = 8.dp)) {
@@ -323,7 +324,8 @@ private const val PLANS_SHOWN = 4
 private fun AgendaDay(day: ItineraryItem.Day, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val content = if (day.isToday) colors.onPrimary else colors.onSurface
-    val muted = if (day.isToday) colors.onPrimary.copy(alpha = 0.8f) else colors.onSurfaceVariant
+    // On today's teal row, even the quieter text stays full white to be read.
+    val muted = if (day.isToday) colors.onPrimary else colors.onSurfaceVariant
     Surface(
         onClick = onClick,
         color = if (day.isToday) colors.primary else colors.surface,
@@ -373,7 +375,7 @@ private fun AgendaDay(day: ItineraryItem.Day, onClick: () -> Unit) {
                         Icon(
                             plan.type.icon,
                             contentDescription = null,
-                            tint = if (day.isToday) content else plan.type.color,
+                            tint = if (day.isToday) content else plan.type.iconColor,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(plan.headline(), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -1,15 +1,20 @@
 package com.wergogo.travelnote.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,8 +34,14 @@ import com.wergogo.travelnote.data.model.EventType
 import com.wergogo.travelnote.data.model.ExpenseCategory
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 
-/** One choice in an [OptionGrid]. */
-data class GridOption<T>(val value: T, val label: String, val icon: ImageVector, val color: Color)
+/** One choice in an [OptionGrid]: [color] tints and outlines it when chosen, [iconColor] draws its icon. */
+data class GridOption<T>(
+    val value: T,
+    val label: String,
+    val icon: ImageVector,
+    val color: Color,
+    val iconColor: Color = color
+)
 
 /**
  * Single-choice picker laid out as rows of equal-width icon buttons, so every option is visible
@@ -73,8 +84,8 @@ private fun <T> OptionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(12.dp)
-    val tint = if (selected) option.color else MaterialTheme.colorScheme.onSurfaceVariant
+    val shape = MaterialTheme.shapes.small
+    val tint = if (selected) option.iconColor else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         modifier = modifier
             .clip(shape)
@@ -86,31 +97,48 @@ private fun <T> OptionButton(
             color = if (selected) option.color else MaterialTheme.colorScheme.outlineVariant
         )
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(imageVector = option.icon, contentDescription = null, tint = tint)
-            Text(
-                text = option.label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) option.color else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        Box {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(imageVector = option.icon, contentDescription = null, tint = tint)
+                // The colour stays on the icon, outline and fill; the words stay dark to be read.
+                Text(
+                    text = option.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            // A tick, so the choice isn't shown by colour alone.
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(option.iconColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                }
+            }
         }
     }
 }
 
 /** The expense categories as grid options. */
 fun expenseCategoryOptions(): List<GridOption<ExpenseCategory>> =
-    ExpenseCategory.entries.map { GridOption(it, it.displayName(), it.icon, it.color) }
+    ExpenseCategory.entries.map { GridOption(it, it.displayName(), it.icon, it.color, it.iconColor) }
 
 /** The event types as grid options, most common first. */
 fun eventTypeOptions(): List<GridOption<EventType>> =
-    EventType.entries.map { GridOption(it, it.label, it.icon, it.color) }
+    EventType.entries.map { GridOption(it, it.label, it.icon, it.color, it.iconColor) }
 
 @Preview(showBackground = true, widthDp = 360)
 @Composable

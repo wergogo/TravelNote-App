@@ -16,19 +16,32 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.wergogo.travelnote.data.model.EventType
 import com.wergogo.travelnote.data.model.ExpenseCategory
 import com.wergogo.travelnote.ui.theme.CategoryFood
+import com.wergogo.travelnote.ui.theme.CategoryFoodIcon
 import com.wergogo.travelnote.ui.theme.CategoryOther
 import com.wergogo.travelnote.ui.theme.CategoryShopping
+import com.wergogo.travelnote.ui.theme.CategoryShoppingIcon
 import com.wergogo.travelnote.ui.theme.CategoryStay
 import com.wergogo.travelnote.ui.theme.CategoryTransport
+import com.wergogo.travelnote.ui.theme.CategoryTransportIcon
 import com.wergogo.travelnote.ui.theme.Secondary
 
-// One place for each category's color and icon, so chips, grids and lists always agree.
+// One place for each category's color and icon, so chips, grids and lists always agree. The
+// color fills, tints and outlines; iconColor draws icons, which need more contrast than a fill.
 
 val ExpenseCategory.color: Color
     get() = when (this) {
         ExpenseCategory.FOOD -> CategoryFood
         ExpenseCategory.TRANSPORT -> CategoryTransport
         ExpenseCategory.SHOPPING -> CategoryShopping
+        ExpenseCategory.ACCOMMODATION -> CategoryStay
+        ExpenseCategory.OTHER -> CategoryOther
+    }
+
+val ExpenseCategory.iconColor: Color
+    get() = when (this) {
+        ExpenseCategory.FOOD -> CategoryFoodIcon
+        ExpenseCategory.TRANSPORT -> CategoryTransportIcon
+        ExpenseCategory.SHOPPING -> CategoryShoppingIcon
         ExpenseCategory.ACCOMMODATION -> CategoryStay
         ExpenseCategory.OTHER -> CategoryOther
     }
@@ -54,6 +67,9 @@ val EventType.label: String
 
 val EventType.color: Color
     get() = if (isRoute) CategoryTransport else Secondary
+
+val EventType.iconColor: Color
+    get() = if (isRoute) CategoryTransportIcon else CategoryFoodIcon
 
 val EventType.icon: ImageVector
     get() = when (this) {

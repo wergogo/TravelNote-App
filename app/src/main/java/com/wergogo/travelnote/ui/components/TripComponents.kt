@@ -115,12 +115,13 @@ private fun TripStatusPill(trip: Trip) {
         "Past" -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.primary
     }
+    // The status colour tints the pill; the word stays dark so it can be read.
     SuggestionChip(
         onClick = {},
         label = { Text(label, style = MaterialTheme.typography.labelSmall) },
         colors = SuggestionChipDefaults.suggestionChipColors(
             containerColor = color.copy(alpha = 0.12f),
-            labelColor = color
+            labelColor = MaterialTheme.colorScheme.onSurface
         )
     )
 }

@@ -8,6 +8,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -50,6 +51,8 @@ fun TravelNoteBottomNav(
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // The chosen tab's label stays dark: coral words on the bar would be too faint to read.
+    val colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface)
     NavigationBar(modifier = modifier) {
         NavigationBarItem(
             selected = selected == BottomNavTab.TRIPS,
@@ -60,7 +63,8 @@ fun TravelNoteBottomNav(
                     contentDescription = "Trips"
                 )
             },
-            label = { Text("Trips") }
+            label = { Text("Trips") },
+            colors = colors
         )
         NavigationBarItem(
             selected = selected == BottomNavTab.PROFILE,
@@ -71,7 +75,8 @@ fun TravelNoteBottomNav(
                     contentDescription = "Profile"
                 )
             },
-            label = { Text("Profile") }
+            label = { Text("Profile") },
+            colors = colors
         )
     }
 }

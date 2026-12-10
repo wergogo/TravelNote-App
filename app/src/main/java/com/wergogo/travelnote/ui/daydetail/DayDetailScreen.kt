@@ -85,6 +85,7 @@ import com.wergogo.travelnote.ui.components.LocalUse24HourClock
 import com.wergogo.travelnote.ui.components.TripUnavailable
 import com.wergogo.travelnote.ui.components.color
 import com.wergogo.travelnote.ui.components.icon
+import com.wergogo.travelnote.ui.components.iconColor
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.dayLabel
 import com.wergogo.travelnote.util.detail
@@ -435,7 +436,7 @@ private fun TimelineStop(
                     .background(event.type.color.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(event.type.icon, contentDescription = event.type.name, tint = event.type.color, modifier = Modifier.size(18.dp))
+                Icon(event.type.icon, contentDescription = event.type.name, tint = event.type.iconColor, modifier = Modifier.size(18.dp))
             }
             if (!isLast) {
                 Box(Modifier.width(2.dp).weight(1f).background(MaterialTheme.colorScheme.outlineVariant))
@@ -527,7 +528,7 @@ private fun ExpenseLine(
         Icon(
             expense.category.icon,
             contentDescription = expense.category.displayName(),
-            tint = expense.category.color,
+            tint = expense.category.iconColor,
             modifier = Modifier.size(22.dp)
         )
         Spacer(Modifier.width(12.dp))

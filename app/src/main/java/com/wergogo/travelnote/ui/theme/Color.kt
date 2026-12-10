@@ -50,3 +50,14 @@ val CategoryTransport = Color(0xFF2A9D8F)
 val CategoryShopping = Color(0xFF9C6ADE)
 val CategoryStay = Color(0xFF0F6E6E)
 val CategoryOther = Color(0xFF6B665C)
+
+// Deeper shades of the lighter category colours, for icons. They keep 3.6:1 or more on white,
+// on a pale tint of their own colour and on the selected fill (icons need 3:1). Stay and Other
+// are dark enough already.
+val CategoryFoodIcon = Color(0xFFBB5A42)
+val CategoryTransportIcon = Color(0xFF238478)
+val CategoryShoppingIcon = Color(0xFF8E60CA)
+
+// Fill of a selected entry while selecting: light coral like the selection bar, and light
+// enough for muted text (4.7:1) and the category icons.
+val SelectedContainer = Color(0xFFFFE4DC)

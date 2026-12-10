@@ -4,18 +4,23 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +38,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilterChip
@@ -43,14 +50,20 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -65,6 +78,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -283,14 +297,12 @@ internal fun DayDetailContent(
             val spending = expenses.filter { it.category != ExpenseCategory.ACCOMMODATION }
             val stays = expenses.filter { it.category == ExpenseCategory.ACCOMMODATION }
             if (!hasEntries) {
-                Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                    EmptyState("Nothing planned yet. Use the buttons below to add a plan, an expense or a note.")
-                }
+                EmptyDay(onAddPlan = onAddEvent, onAddExpense = onAddExpense, onAddNote = onAddNote)
                 return@Column
             }
             LazyColumn(
                 // Room at the bottom so the last entry can scroll above the dock.
-                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 112.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = DOCK_CLEARANCE),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (events.isNotEmpty()) {
@@ -603,25 +615,93 @@ private fun ExpenseLine(
     }
 }
 
-/** Design A's floating dock: add an expense or a note, and the coral button adds a plan. */
+/**
+ * An empty day: the dock's three buttons again, with their names, so the icons are learnt.
+ * Centred above the dock, and scrollable when the phone is short or the font large.
+ */
+@Composable
+private fun EmptyDay(onAddPlan: () -> Unit, onAddExpense: () -> Unit, onAddNote: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(top = 16.dp, bottom = DOCK_CLEARANCE),
+            verticalArrangement = Arrangement.Center
+        ) {
+            EmptyState("Nothing planned yet", modifier = Modifier.fillMaxWidth()) {
+                AddButton(Icons.Default.Add, "Add a plan", onAddPlan, coral = true)
+                AddButton(Icons.Default.AttachMoney, "Add an expense", onAddExpense)
+                AddButton(Icons.Default.EditNote, "Add a note", onAddNote)
+            }
+        }
+    }
+}
+
+/** A full-width button with the dock's icon; [coral] for a plan, like the dock's own button. */
+@Composable
+private fun AddButton(icon: ImageVector, text: String, onClick: () -> Unit, coral: Boolean = false) {
+    val content: @Composable RowScope.() -> Unit = {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text)
+    }
+    if (coral) {
+        Button(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary
+            ),
+            content = content
+        )
+    } else {
+        OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+/** Design A's floating dock: add an expense or a note, and the coral button adds a plan. A long press names each. */
 @Composable
 private fun DayDock(onAddPlan: () -> Unit, onAddExpense: () -> Unit, onAddNote: () -> Unit) {
     HorizontalFloatingToolbar(
         expanded = true,
         floatingActionButton = {
-            FloatingToolbarDefaults.VibrantFloatingActionButton(
-                onClick = onAddPlan,
-                containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = MaterialTheme.colorScheme.onSecondary
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add a plan")
+            WithTooltip("Add a plan") {
+                FloatingToolbarDefaults.VibrantFloatingActionButton(
+                    onClick = onAddPlan,
+                    containerColor = MaterialTheme.colorScheme.secondary,
+                    contentColor = MaterialTheme.colorScheme.onSecondary
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Add a plan")
+                }
             }
         }
     ) {
-        IconButton(onClick = onAddExpense) { Icon(Icons.Default.AttachMoney, contentDescription = "Add an expense") }
-        IconButton(onClick = onAddNote) { Icon(Icons.Default.EditNote, contentDescription = "Add a note") }
+        WithTooltip("Add an expense") {
+            IconButton(onClick = onAddExpense) { Icon(Icons.Default.AttachMoney, contentDescription = "Add an expense") }
+        }
+        WithTooltip("Add a note") {
+            IconButton(onClick = onAddNote) { Icon(Icons.Default.EditNote, contentDescription = "Add a note") }
+        }
     }
 }
+
+/** Shows [text] above [content] on a long press: Material's plain tooltip. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WithTooltip(text: String, content: @Composable () -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(text) } },
+        state = rememberTooltipState(),
+        content = content
+    )
+}
+
+// Room under a list or an empty day, so the floating dock doesn't cover the last of it.
+private val DOCK_CLEARANCE = 112.dp
 
 private val previewDays = listOf("2026-06-21", "2026-06-22", "2026-06-23", "2026-06-24", "2026-06-25")
 

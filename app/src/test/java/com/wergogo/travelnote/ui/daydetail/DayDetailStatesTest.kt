@@ -4,7 +4,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +20,7 @@ class DayDetailStatesTest {
     val compose = createComposeRule()
 
     private val progress = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+    private val added = mutableListOf<String>()
 
     private fun showEmptyDay(loading: Boolean) {
         compose.setContent {
@@ -28,11 +31,11 @@ class DayDetailStatesTest {
                     events = emptyList(),
                     expenses = emptyList(),
                     notes = emptyList(),
-                    onAddEvent = {},
+                    onAddEvent = { added += "plan" },
                     onEditEvent = {},
-                    onAddExpense = {},
+                    onAddExpense = { added += "expense" },
                     onEditExpense = {},
-                    onAddNote = {},
+                    onAddNote = { added += "note" },
                     onDeleteEntries = {},
                     loading = loading,
                     onBack = {}
@@ -55,5 +58,16 @@ class DayDetailStatesTest {
 
         compose.onNode(progress).assertDoesNotExist()
         compose.onNodeWithText("Nothing planned yet", substring = true).assertExists()
+    }
+
+    @Test
+    fun `an empty day names the dock's three buttons, and each adds its kind`() {
+        showEmptyDay(loading = false)
+
+        compose.onNodeWithText("Add a plan").performClick()
+        compose.onNodeWithText("Add an expense").performClick()
+        compose.onNodeWithText("Add a note").performClick()
+
+        assertEquals(listOf("plan", "expense", "note"), added)
     }
 }

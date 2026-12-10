@@ -7,14 +7,15 @@ fun Event.headline(): String = if (type.isRoute) "$departFrom → $arriveAt" els
 
 /**
  * The line under [headline]: "TGV 6611 · arrives 10:06 · QX7R2" for a route, leaving out blank
- * parts, or the place for an activity.
+ * parts, or the place for an activity. The arrival shows in the phone's 12- or 24-hour style.
  */
-fun Event.detail(): String {
+fun Event.detail(is24Hour: Boolean): String {
     if (!type.isRoute) return locationName
+    val arrives = displayTime(arrivalTime, is24Hour)
     val arrival = when {
         arrivalTime.isBlank() -> ""
-        arrivesNextDay -> "arrives $arrivalTime (+1 day)"
-        else -> "arrives $arrivalTime"
+        arrivesNextDay -> "arrives $arrives (+1 day)"
+        else -> "arrives $arrives"
     }
     return listOf(carrier, arrival, booking)
         .map { it.trim() }

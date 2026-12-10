@@ -81,12 +81,14 @@ import com.wergogo.travelnote.data.model.Note
 import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.AuthorTag
 import com.wergogo.travelnote.ui.components.EmptyState
+import com.wergogo.travelnote.ui.components.LocalUse24HourClock
 import com.wergogo.travelnote.ui.components.TripUnavailable
 import com.wergogo.travelnote.ui.components.color
 import com.wergogo.travelnote.ui.components.icon
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.dayLabel
 import com.wergogo.travelnote.util.detail
+import com.wergogo.travelnote.util.displayTimeParts
 import com.wergogo.travelnote.util.formatMoney
 import com.wergogo.travelnote.util.generateDateKeys
 import com.wergogo.travelnote.util.headline
@@ -411,13 +413,16 @@ private fun TimelineStop(
     onLongClick: () -> Unit
 ) {
     val shape = MaterialTheme.shapes.medium
+    val use24Hour = LocalUse24HourClock.current
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Text(
-            event.time,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(48.dp).padding(top = 16.dp)
-        )
+        // "08:10", or "8:10" over a small "AM" so 12-hour times fit the same rail.
+        val (clock, period) = displayTimeParts(event.time, use24Hour)
+        Column(Modifier.width(48.dp).padding(top = 16.dp)) {
+            Text(clock, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (period.isNotEmpty()) {
+                Text(period, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.width(32.dp).fillMaxHeight()
@@ -451,7 +456,7 @@ private fun TimelineStop(
             Row(Modifier.padding(start = 14.dp, top = 10.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(event.headline(), style = MaterialTheme.typography.titleSmall)
-                    val line = listOf(event.detail(), if (event.cost > 0) formatMoney(currency, event.cost) else "")
+                    val line = listOf(event.detail(use24Hour), if (event.cost > 0) formatMoney(currency, event.cost) else "")
                         .filter { it.isNotBlank() }
                         .joinToString(" · ")
                     if (line.isNotBlank()) {

@@ -24,6 +24,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalTime
 import java.util.Locale
 
 class AddEventViewModelTest {
@@ -262,6 +263,91 @@ class AddEventViewModelTest {
         vm.arrivalTime = "9:05"
         assertTrue(vm.save())
         assertEquals("09:05", days.lastEventDraft!!.arrivalTime)
+    }
+
+    // ---- picking times ----
+
+    @Test
+    fun `a new plan starts at the current time, rounded up to 5 minutes`() = runTest {
+        val vm = AddEventViewModel(days, trips, auth, "t1", date, null, clock = { LocalTime.of(14, 7) })
+
+        assertEquals("14:10", vm.time)
+    }
+
+    @Test
+    fun `an arrival earlier than the departure turns next day on, and a later one off`() = runTest {
+        val vm = addViewModel().apply { fillValidTrain() }
+
+        vm.pickTime("23:40")
+        vm.pickArrival("06:15")
+        assertTrue(vm.arrivesNextDay)
+
+        vm.pickArrival("23:55")
+        assertFalse(vm.arrivesNextDay)
+    }
+
+    @Test
+    fun `moving the departure re-checks next day`() = runTest {
+        val vm = addViewModel().apply { fillValidTrain() }
+        vm.pickTime("08:00")
+        vm.pickArrival("06:15")
+        assertTrue(vm.arrivesNextDay)
+
+        vm.pickTime("05:00")
+
+        assertFalse(vm.arrivesNextDay)
+    }
+
+    @Test
+    fun `clearing the arrival turns next day off`() = runTest {
+        val vm = addViewModel().apply { fillValidTrain() }
+        vm.pickTime("23:40")
+        vm.pickArrival("06:15")
+
+        vm.clearArrival()
+
+        assertEquals("", vm.arrivalTime)
+        assertFalse(vm.arrivesNextDay)
+    }
+
+    @Test
+    fun `the arrival picker opens an hour after departure`() = runTest {
+        val vm = addViewModel().apply { fillValidTrain() }   // departs 08:10
+
+        assertEquals("09:10", vm.arrivalPickerStart)
+        vm.pickArrival("10:06")
+        assertEquals("10:06", vm.arrivalPickerStart)
+    }
+
+    // ---- submitting ----
+
+    @Test
+    fun `submitting saves once even when tapped twice, then reports it saved`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        days.gate = gate
+        val vm = addViewModel().apply { fillValidActivity() }
+
+        vm.submit()
+        vm.submit()
+        runCurrent()
+        assertFalse(vm.saved)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, days.upsertEventCalls)
+        assertTrue(vm.saved)
+    }
+
+    @Test
+    fun `a failed submit stays on the form with the error`() = runTest {
+        days.upsertEventResult = Result.failure(Exception("offline"))
+        val vm = addViewModel().apply { fillValidActivity() }
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertFalse(vm.saved)
+        assertEquals("offline", vm.errorMessage)
     }
 
     // ---- places ----

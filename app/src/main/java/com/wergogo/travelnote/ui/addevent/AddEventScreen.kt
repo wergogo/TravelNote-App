@@ -1,17 +1,28 @@
 package com.wergogo.travelnote.ui.addevent
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -20,13 +31,18 @@ import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.data.model.EventType
 import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.ui.components.AppTopBar
+import com.wergogo.travelnote.ui.components.LocalUse24HourClock
 import com.wergogo.travelnote.ui.components.OptionGrid
 import com.wergogo.travelnote.ui.components.PayerSelector
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.eventTypeOptions
 import com.wergogo.travelnote.ui.places.PlacePickerDialog
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
-import kotlinx.coroutines.launch
+import com.wergogo.travelnote.util.displayTime
+import com.wergogo.travelnote.util.displayTimeParts
+import com.wergogo.travelnote.util.minutesOfDay
+import com.wergogo.travelnote.util.normalizeTime
+import com.wergogo.travelnote.util.timeOfDay
 
 @Composable
 fun AddEventScreen(
@@ -45,8 +61,8 @@ fun AddEventScreen(
             tripId, dateKey, eventId
         )
     }
-    val coroutineScope = rememberCoroutineScope()
     val members by vm.members.collectAsState()
+    LaunchedEffect(vm.saved) { if (vm.saved) onSaved() }
     // Airport codes read best in capitals; station and place names are kept as typed.
     val routeInput: (String) -> String = { if (vm.eventType == EventType.FLIGHT) it.uppercase() else it }
     var choosingPlace by rememberSaveable { mutableStateOf(false) }
@@ -62,7 +78,9 @@ fun AddEventScreen(
         eventType = vm.eventType,
         onEventTypeChange = { vm.eventType = it },
         time = vm.time,
-        onTimeChange = { vm.time = it },
+        onTimeChange = vm::pickTime,
+        nowChoice = vm.nowChoice,
+        timePickerStart = vm.timePickerStart,
         departFrom = vm.departFrom,
         onDepartFromChange = { vm.departFrom = routeInput(it) },
         arriveAt = vm.arriveAt,
@@ -77,7 +95,9 @@ fun AddEventScreen(
         cost = vm.cost,
         onCostChange = { vm.cost = it },
         arrivalTime = vm.arrivalTime,
-        onArrivalTimeChange = { vm.arrivalTime = it },
+        onArrivalTimeChange = vm::pickArrival,
+        arrivalPickerStart = vm.arrivalPickerStart,
+        onClearArrival = vm::clearArrival,
         arrivesNextDay = vm.arrivesNextDay,
         onArrivesNextDayChange = { vm.arrivesNextDay = it },
         booking = vm.booking,
@@ -88,11 +108,7 @@ fun AddEventScreen(
         onPayerSelected = { vm.selectPayer(it) },
         errorMessage = vm.errorMessage,
         isLoading = vm.isLoading,
-        onSave = {
-            coroutineScope.launch {
-                if (vm.save()) onSaved()
-            }
-        },
+        onSave = vm::submit,
         onBack = onBack
     )
 }
@@ -102,8 +118,10 @@ internal fun AddEventContent(
     isEditMode: Boolean,
     eventType: EventType,
     onEventTypeChange: (EventType) -> Unit,
-    time: String,
+    time: String,                        // "HH:mm"
     onTimeChange: (String) -> Unit,
+    nowChoice: String = "",              // the "Now" chip's time
+    timePickerStart: String = time,
     departFrom: String,
     onDepartFromChange: (String) -> Unit,
     arriveAt: String,
@@ -119,6 +137,8 @@ internal fun AddEventContent(
     onCostChange: (String) -> Unit,
     arrivalTime: String = "",
     onArrivalTimeChange: (String) -> Unit = {},
+    arrivalPickerStart: String = arrivalTime,
+    onClearArrival: () -> Unit = {},
     arrivesNextDay: Boolean = false,
     onArrivesNextDayChange: (Boolean) -> Unit = {},
     booking: String = "",
@@ -132,6 +152,23 @@ internal fun AddEventContent(
     onSave: () -> Unit,
     onBack: () -> Unit
 ) {
+    val use24Hour = LocalUse24HourClock.current
+    var picking by rememberSaveable { mutableStateOf<TimePick?>(null) }
+    when (picking) {
+        TimePick.Time -> TimeDialog(
+            start = timePickerStart,
+            onPick = { onTimeChange(it); picking = null },
+            onDismiss = { picking = null }
+        )
+        TimePick.Arrival -> TimeDialog(
+            start = arrivalPickerStart,
+            onPick = { onArrivalTimeChange(it); picking = null },
+            onDismiss = { picking = null },
+            onClear = if (arrivalTime.isBlank()) null else ({ onClearArrival(); picking = null })
+        )
+        null -> Unit
+    }
+
     Scaffold(
         topBar = {
             AppTopBar(
@@ -155,14 +192,23 @@ internal fun AddEventContent(
                 onSelect = onEventTypeChange
             )
 
-            // 2. Time: when the activity starts, or when the route departs
-            OutlinedTextField(
-                value = time,
-                onValueChange = onTimeChange,
-                label = { Text(if (eventType.isRoute) "Departs (HH:mm)" else "Time (HH:mm)") },
-                singleLine = true,
+            // 2. Time: when the activity starts, or when the route departs. The field opens the
+            //    clock dial; an activity also gets chips for the common times.
+            TimeField(
+                label = if (eventType.isRoute) "Departs" else "Time",
+                value = displayTime(time, use24Hour),
+                onClick = { picking = TimePick.Time },
                 modifier = Modifier.fillMaxWidth()
             )
+            if (!eventType.isRoute) {
+                TimeChips(
+                    time = time,
+                    nowChoice = nowChoice,
+                    use24Hour = use24Hour,
+                    onPick = onTimeChange,
+                    onOther = { picking = TimePick.Time }
+                )
+            }
 
             // 3. Route fields: flight, train, bus, ferry, car
             if (eventType.isRoute) {
@@ -186,16 +232,26 @@ internal fun AddEventContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedTextField(
-                        value = arrivalTime,
-                        onValueChange = onArrivalTimeChange,
-                        label = { Text("Arrives (optional)") },
-                        placeholder = { Text("HH:mm") },
-                        singleLine = true,
+                    TimeField(
+                        label = "Arrives (optional)",
+                        value = displayTime(arrivalTime, use24Hour),
+                        onClick = { picking = TimePick.Arrival },
                         modifier = Modifier.weight(1f)
                     )
-                    Text("Next day", style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = arrivesNextDay, onCheckedChange = onArrivesNextDayChange)
+                    // Turns itself on when the arrival is earlier than the departure; still a
+                    // switch, for a journey longer than a day. Off without an arrival.
+                    val hasArrival = arrivalTime.isNotBlank()
+                    Text(
+                        "Next day",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (hasArrival) Color.Unspecified
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    )
+                    Switch(
+                        checked = arrivesNextDay,
+                        onCheckedChange = onArrivesNextDayChange,
+                        enabled = hasArrival
+                    )
                 }
                 OutlinedTextField(
                     value = carrier,
@@ -275,6 +331,121 @@ internal fun AddEventContent(
     }
 }
 
+/** Which time the dial is open for. */
+private enum class TimePick { Time, Arrival }
+
+/** The activity chips besides Now: morning, noon and evening. */
+private val PRESET_TIMES = listOf("09:00", "12:00", "19:00")
+
+/**
+ * A form field that shows a time and opens the dial when tapped anywhere on it. The text field
+ * only gives the look; the layer on top takes the tap and tells TalkBack what the field holds.
+ */
+@Composable
+private fun TimeField(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { Icon(Icons.Outlined.Schedule, contentDescription = null) },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusProperties { canFocus = false }
+                .clearAndSetSemantics { }
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(top = 8.dp)   // the outline starts below the floating label
+                .clip(OutlinedTextFieldDefaults.shape)
+                .clickable(onClickLabel = "Change time", role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = "$label, ${value.ifEmpty { "not set" }}" }
+        )
+    }
+}
+
+/** One-tap times for an activity. The chip matching the time is ticked; Other… opens the dial. */
+@Composable
+private fun TimeChips(
+    time: String,
+    nowChoice: String,
+    use24Hour: Boolean,
+    onPick: (String) -> Unit,
+    onOther: () -> Unit
+) {
+    val choices = listOf(nowChoice) + PRESET_TIMES
+    val chosen = choices.indexOf(normalizeTime(time))   // the first match, so Now wins a tie
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.forEachIndexed { index, choice ->
+            FilterChip(
+                selected = index == chosen,
+                onClick = { onPick(choice) },
+                label = { Text(if (index == 0) "Now" else chipLabel(choice, use24Hour)) }
+            )
+        }
+        FilterChip(selected = chosen == -1, onClick = onOther, label = { Text("Other…") })
+    }
+}
+
+/** "9 AM" for a whole hour on a 12-hour phone, so the chips fit one line; else as shown elsewhere. */
+private fun chipLabel(time: String, use24Hour: Boolean): String {
+    val (clock, period) = displayTimeParts(time, use24Hour)
+    return if (period.isNotEmpty() && clock.endsWith(":00")) "${clock.removeSuffix(":00")} $period"
+    else displayTime(time, use24Hour)
+}
+
+/**
+ * Android's clock dial for one time, opening at [start] ("HH:mm"). Its keyboard button switches
+ * to number boxes, for typing a time off a ticket. [onClear] adds Clear, for an optional time.
+ */
+@Composable
+private fun TimeDialog(
+    start: String,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onClear: (() -> Unit)? = null
+) {
+    val startMinutes = minutesOfDay(start) ?: 0
+    val state = rememberTimePickerState(
+        initialHour = startMinutes / 60,
+        initialMinute = startMinutes % 60,
+        is24Hour = LocalUse24HourClock.current
+    )
+    var mode by remember { mutableStateOf(TimePickerDisplayMode.Picker) }
+    // A phone on its side can be too short for the dial; the number boxes always fit.
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val shown = if (windowHeight >= TimePickerDialogDefaults.MinHeightForTimePicker) mode else TimePickerDisplayMode.Input
+    TimePickerDialog(
+        onDismissRequest = onDismiss,
+        title = { TimePickerDialogDefaults.Title(displayMode = shown) },
+        confirmButton = {
+            TextButton(onClick = { onPick(timeOfDay(state.hour, state.minute)) }) { Text("OK") }
+        },
+        dismissButton = {
+            Row {
+                if (onClear != null) TextButton(onClick = onClear) { Text("Clear") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+        modeToggleButton = {
+            if (shown == mode) {
+                TimePickerDialogDefaults.DisplayModeToggle(
+                    onDisplayModeChange = {
+                        mode = if (mode == TimePickerDisplayMode.Picker) TimePickerDisplayMode.Input
+                        else TimePickerDisplayMode.Picker
+                    },
+                    displayMode = mode
+                )
+            }
+        }
+    ) {
+        if (shown == TimePickerDisplayMode.Picker) TimePicker(state = state) else TimeInput(state = state)
+    }
+}
+
 /** What goes in a route's From and To fields. */
 private val EventType.placeHint: String
     get() = when (this) {
@@ -306,6 +477,7 @@ private fun AddEventActivityPreview() {
             eventType = EventType.ACTIVITY,
             onEventTypeChange = {},
             time = "14:30",
+            nowChoice = "14:30",
             onTimeChange = {},
             departFrom = "",
             onDepartFromChange = {},

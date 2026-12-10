@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +62,7 @@ import com.wergogo.travelnote.data.model.Trip
 import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.EmptyState
+import com.wergogo.travelnote.ui.components.LocalUse24HourClock
 import com.wergogo.travelnote.ui.components.MemberAvatarRow
 import com.wergogo.travelnote.ui.components.TripUnavailable
 import com.wergogo.travelnote.ui.components.color
@@ -70,6 +72,7 @@ import com.wergogo.travelnote.ui.theme.Warning
 import com.wergogo.travelnote.util.DefaultImages
 import com.wergogo.travelnote.util.TripPhase
 import com.wergogo.travelnote.util.dayLabel
+import com.wergogo.travelnote.util.displayTime
 import com.wergogo.travelnote.util.formatMoney
 import com.wergogo.travelnote.util.generateDateKeys
 import com.wergogo.travelnote.util.headline
@@ -355,9 +358,18 @@ private fun AgendaDay(day: ItineraryItem.Day, onClick: () -> Unit) {
                 if (day.plans.isEmpty()) {
                     Text("Nothing planned yet", style = MaterialTheme.typography.bodyMedium, color = muted)
                 }
+                // Wide enough for "12:45 PM", growing with the phone's font size like the text does.
+                val use24Hour = LocalUse24HourClock.current
+                val timeWidth = with(LocalDensity.current) { (if (use24Hour) 38 else 60).sp.toDp() }
                 day.plans.take(PLANS_SHOWN).forEach { plan ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(plan.time, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.width(38.dp))
+                        Text(
+                            displayTime(plan.time, use24Hour),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = muted,
+                            maxLines = 1,
+                            modifier = Modifier.width(timeWidth)
+                        )
                         Icon(
                             plan.type.icon,
                             contentDescription = null,

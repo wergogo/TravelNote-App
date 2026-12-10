@@ -14,13 +14,18 @@ import com.wergogo.travelnote.data.repository.DayRepository
 import com.wergogo.travelnote.data.repository.TripRepository
 import com.wergogo.travelnote.ui.components.label
 import com.wergogo.travelnote.util.amountInputText
+import com.wergogo.travelnote.util.crossesMidnight
+import com.wergogo.travelnote.util.defaultPlanTime
 import com.wergogo.travelnote.util.normalizeTime
+import com.wergogo.travelnote.util.oneHourAfter
 import com.wergogo.travelnote.util.parseAmount
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.LocalTime
 
 private val TIME_SHAPE = Regex("""\d{1,2}:\d{2}""")
 
@@ -30,11 +35,13 @@ class AddEventViewModel(
     private val authRepo: AuthRepository,
     private val tripId: String,
     private val dateKey: String,
-    private val editEventId: String?   // null = adding new event
+    private val editEventId: String?,   // null = adding new event
+    private val clock: () -> LocalTime = { LocalTime.now() }
 ) : ViewModel() {
 
     var eventType by mutableStateOf(EventType.ACTIVITY)
-    var time by mutableStateOf("")         // "HH:mm"; the departure time for a route
+    // "HH:mm"; the departure time for a route. A new plan starts at the current time.
+    var time by mutableStateOf(if (editEventId == null) defaultPlanTime(clock()) else "")
     var cost by mutableStateOf("")
     // Route fields (flight, train, bus, ferry, car)
     var departFrom by mutableStateOf("")
@@ -54,6 +61,10 @@ class AddEventViewModel(
         private set
     var isLoading by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
+    /** True once [submit] has saved the plan; the screen then closes. */
+    var saved by mutableStateOf(false)
+        private set
+    private var saveJob: Job? = null
 
     // Payer selection
     private val _members = MutableStateFlow<List<Member>>(emptyList())
@@ -125,10 +136,51 @@ class AddEventViewModel(
         placeAddress = ""
     }
 
+    /** The "Now" chip's time: the current time, rounded up to 5 minutes. */
+    val nowChoice: String get() = defaultPlanTime(clock())
+
+    /** Where the time dial opens: the current time of the plan, else now. */
+    val timePickerStart: String get() = normalizeTime(time) ?: nowChoice
+
+    /** Where a route's arrival dial opens: the arrival if set, else an hour after departure. */
+    val arrivalPickerStart: String get() = normalizeTime(arrivalTime) ?: oneHourAfter(time) ?: nowChoice
+
+    /** Sets the plan's time (a route's departure) from the dial or a chip. */
+    fun pickTime(value: String) {
+        time = value
+        recheckNextDay()
+    }
+
+    fun pickArrival(value: String) {
+        arrivalTime = value
+        recheckNextDay()
+    }
+
+    fun clearArrival() {
+        arrivalTime = ""
+        arrivesNextDay = false
+    }
+
+    // An arrival earlier in the day than the departure must be the next day. The switch stays
+    // on the form so a journey longer than a day can still be marked by hand.
+    private fun recheckNextDay() {
+        if (arrivalTime.isBlank()) return
+        arrivesNextDay = crossesMidnight(time, arrivalTime)
+    }
+
     fun selectPayer(member: Member) {
         selectedPayerId = member.userId
         selectedPayerNickname = member.nickname
         selectedPayerAvatarId = member.avatarId
+    }
+
+    /**
+     * Saves in the ViewModel's scope, so turning the phone or leaving the screen doesn't cancel
+     * it, and a second tap while saving does nothing. [saved] turns true when it worked.
+     */
+    fun submit() {
+        if (saved || saveJob?.isActive == true) return
+        saveJob = viewModelScope.launch { saved = save() }
     }
 
     suspend fun save(): Boolean {

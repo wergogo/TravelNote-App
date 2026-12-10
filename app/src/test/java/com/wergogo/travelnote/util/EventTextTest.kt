@@ -20,28 +20,29 @@ class EventTextTest {
 
     @Test
     fun `a route's detail joins carrier, arrival and booking`() {
-        assertEquals("TGV 6611 · arrives 10:06 · QX7R2", train.detail())
+        assertEquals("TGV 6611 · arrives 10:06 · QX7R2", train.detail(is24Hour = true))
+        assertEquals("TGV 6611 · arrives 10:06 AM · QX7R2", train.detail(is24Hour = false))
     }
 
     @Test
     fun `a next-day arrival says so`() {
         assertEquals(
             "TGV 6611 · arrives 10:06 (+1 day) · QX7R2",
-            train.copy(arrivesNextDay = true).detail()
+            train.copy(arrivesNextDay = true).detail(is24Hour = true)
         )
     }
 
     @Test
     fun `blank parts of a route are left out`() {
-        assertEquals("arrives 10:06", train.copy(carrier = " ", booking = "").detail())
-        assertEquals("", train.copy(carrier = "", booking = "", arrivalTime = "").detail())
+        assertEquals("arrives 10:06", train.copy(carrier = " ", booking = "").detail(is24Hour = true))
+        assertEquals("", train.copy(carrier = "", booking = "", arrivalTime = "").detail(is24Hour = true))
     }
 
     @Test
     fun `next day without an arrival time adds nothing`() {
         assertEquals(
             "TGV 6611",
-            train.copy(arrivalTime = "", booking = "", arrivesNextDay = true).detail()
+            train.copy(arrivalTime = "", booking = "", arrivesNextDay = true).detail(is24Hour = true)
         )
     }
 
@@ -49,6 +50,6 @@ class EventTextTest {
     fun `an activity reads its title and place`() {
         val visit = Event(type = EventType.ACTIVITY, title = "Louvre", locationName = "Rue de Rivoli")
         assertEquals("Louvre", visit.headline())
-        assertEquals("Rue de Rivoli", visit.detail())
+        assertEquals("Rue de Rivoli", visit.detail(is24Hour = true))
     }
 }

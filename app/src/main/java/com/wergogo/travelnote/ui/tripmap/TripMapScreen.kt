@@ -42,10 +42,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.EmptyState
+import com.wergogo.travelnote.ui.components.LocalUse24HourClock
 import com.wergogo.travelnote.ui.map.MapPin
 import com.wergogo.travelnote.ui.map.TravelMap
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.dayLabel
+import com.wergogo.travelnote.util.displayTime
 import com.wergogo.travelnote.util.formatMoney
 import com.wergogo.travelnote.util.weekdayLabel
 
@@ -155,7 +157,7 @@ private fun StopRow(number: Int, stop: MapStop, currency: String, showDay: Boole
             Text(stop.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val detail = listOf(
                 if (showDay) "${weekdayLabel(stop.dateKey)} ${dayLabel(stop.dateKey)}" else "",
-                stop.time,
+                displayTime(stop.time, LocalUse24HourClock.current),
                 stop.amount?.let { formatMoney(currency, it) } ?: "",
                 stop.detail
             ).filter { it.isNotBlank() }.joinToString(" · ")

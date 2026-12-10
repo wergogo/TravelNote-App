@@ -7,7 +7,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,6 +34,7 @@ import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.LocalUse24HourClock
 import com.wergogo.travelnote.ui.components.OptionGrid
 import com.wergogo.travelnote.ui.components.PayerSelector
+import com.wergogo.travelnote.ui.components.PlaceField
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.eventTypeOptions
 import com.wergogo.travelnote.ui.places.PlacePickerDialog
@@ -70,7 +70,8 @@ fun AddEventScreen(
     if (choosingPlace) {
         PlacePickerDialog(
             onPick = { vm.usePlace(it); choosingPlace = false },
-            onDismiss = { choosingPlace = false }
+            onDismiss = { choosingPlace = false },
+            onUseTyped = { vm.onLocationNameChange(it); choosingPlace = false }
         )
     }
 
@@ -91,8 +92,9 @@ fun AddEventScreen(
         title = vm.title,
         onTitleChange = { vm.title = it },
         locationName = vm.locationName,
-        onLocationNameChange = vm::onLocationNameChange,
+        placeAddress = vm.placeAddress,
         onChoosePlace = { choosingPlace = true },
+        onClearPlace = vm::clearPlace,
         cost = vm.cost,
         onCostChange = { vm.cost = it },
         arrivalTime = vm.arrivalTime,
@@ -132,8 +134,9 @@ internal fun AddEventContent(
     title: String,
     onTitleChange: (String) -> Unit,
     locationName: String,
-    onLocationNameChange: (String) -> Unit,
+    placeAddress: String = "",
     onChoosePlace: () -> Unit = {},
+    onClearPlace: () -> Unit = {},
     cost: String,
     onCostChange: (String) -> Unit,
     arrivalTime: String = "",
@@ -285,17 +288,12 @@ internal fun AddEventContent(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = locationName,
-                    onValueChange = onLocationNameChange,
-                    label = { Text("Location (optional)") },
-                    trailingIcon = {
-                        IconButton(onClick = onChoosePlace) {
-                            Icon(Icons.Default.Place, contentDescription = "Choose a place")
-                        }
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                // The same place field as an expense's; the picker also takes a typed name.
+                PlaceField(
+                    name = locationName,
+                    address = placeAddress,
+                    onChoose = onChoosePlace,
+                    onClear = onClearPlace
                 )
             }
 
@@ -494,7 +492,6 @@ private fun AddEventActivityPreview() {
             title = "Visit Eiffel Tower",
             onTitleChange = {},
             locationName = "Champ de Mars, Paris",
-            onLocationNameChange = {},
             cost = "25.00",
             onCostChange = {},
             members = listOf(
@@ -530,7 +527,6 @@ private fun AddEventFlightPreview() {
             title = "",
             onTitleChange = {},
             locationName = "",
-            onLocationNameChange = {},
             cost = "450.00",
             onCostChange = {},
             arrivalTime = "21:35",
@@ -561,7 +557,6 @@ private fun AddEventTrainPreview() {
             title = "",
             onTitleChange = {},
             locationName = "",
-            onLocationNameChange = {},
             cost = "54.00",
             onCostChange = {},
             arrivalTime = "10:06",
@@ -594,7 +589,6 @@ private fun AddEventTrainLargeFontPreview() {
             title = "",
             onTitleChange = {},
             locationName = "",
-            onLocationNameChange = {},
             cost = "54.00",
             onCostChange = {},
             arrivalTime = "06:05",
@@ -626,7 +620,6 @@ private fun EditEventPreview() {
             title = "Louvre Museum",
             onTitleChange = {},
             locationName = "Rue de Rivoli, Paris",
-            onLocationNameChange = {},
             cost = "17.00",
             onCostChange = {},
             errorMessage = null,

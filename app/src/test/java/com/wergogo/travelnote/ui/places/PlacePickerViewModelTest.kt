@@ -124,5 +124,43 @@ class PlacePickerViewModelTest {
     @Test
     fun `there is no position place before the position is known`() = runTest {
         assertNull(PlacePickerViewModel(search).positionPlace())
+        assertNull(PlacePickerViewModel(search).pickPosition())
+    }
+
+    @Test
+    fun `my position shows and saves the street address there, at the phone's own position`() = runTest {
+        search.addressResult = Result.success(Place(name = "5 Rue Soufflot", address = "75005 Paris", lat = 48.84621, lng = 2.34639))
+        val vm = PlacePickerViewModel(search)
+
+        vm.onPosition(48.8462, 2.3464)
+        advanceUntilIdle()
+
+        val address = Place(name = "5 Rue Soufflot", address = "75005 Paris", lat = 48.8462, lng = 2.3464)
+        assertFalse(vm.findingPositionAddress)
+        assertEquals(address, vm.positionPlace())
+        assertEquals(address, vm.pickPosition())
+    }
+
+    @Test
+    fun `my position looks the address up again when it wasn't known yet`() = runTest {
+        search.addressResult = Result.failure(IOException("offline"))
+        val vm = PlacePickerViewModel(search)
+        vm.onPosition(48.8462, 2.3464)
+        advanceUntilIdle()
+        assertEquals("48.8462, 2.3464", vm.positionPlace()!!.name)
+
+        search.addressResult = Result.success(Place(name = "5 Rue Soufflot", address = "75005 Paris", lat = 0.0, lng = 0.0))
+
+        assertEquals("5 Rue Soufflot", vm.pickPosition()!!.name)
+    }
+
+    @Test
+    fun `my position saves coordinates only when there's no address to be had`() = runTest {
+        search.addressResult = Result.failure(IOException("offline"))
+        val vm = PlacePickerViewModel(search)
+        vm.onPosition(48.8462, 2.3464)
+        advanceUntilIdle()
+
+        assertEquals(Place(name = "48.8462, 2.3464", address = "", lat = 48.8462, lng = 2.3464), vm.pickPosition())
     }
 }

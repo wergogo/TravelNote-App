@@ -44,7 +44,7 @@ class AddEventTimeFieldTest {
                         arriveAt = "", onArriveAtChange = {},
                         carrier = "", onCarrierChange = {},
                         title = "", onTitleChange = {},
-                        locationName = "", onLocationNameChange = {},
+                        locationName = "",
                         cost = "", onCostChange = {},
                         arrivalTime = arrival,
                         onArrivalTimeChange = { pickedArrival = it },

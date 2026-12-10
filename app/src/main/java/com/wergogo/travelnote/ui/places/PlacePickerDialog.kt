@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EditLocationAlt
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Place
@@ -71,11 +72,12 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * "Where was this?": places near the phone and the street address, a search, and the phone's own
- * position. Asks for location permission when opened; search still works without it.
+ * Choosing a place: places near the phone and the street address, a search, and the phone's own
+ * position. Asks for location permission when opened; search still works without it. With
+ * [onUseTyped] (plans), what was typed can also be used as a name without a pin.
  */
 @Composable
-fun PlacePickerDialog(onPick: (Place) -> Unit, onDismiss: () -> Unit) {
+fun PlacePickerDialog(onPick: (Place) -> Unit, onDismiss: () -> Unit, onUseTyped: ((String) -> Unit)? = null) {
     val context = LocalContext.current
     val app = context.applicationContext as TravelNoteApplication
     val vm: PlacePickerViewModel = viewModel(key = "place-picker") { PlacePickerViewModel(app.container.placeSearch) }
@@ -100,6 +102,7 @@ fun PlacePickerDialog(onPick: (Place) -> Unit, onDismiss: () -> Unit) {
     }
 
     var onMap by rememberSaveable { mutableStateOf(false) }
+    var pickingPosition by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         if (onMap) {
             MapPickContent(
@@ -118,7 +121,16 @@ fun PlacePickerDialog(onPick: (Place) -> Unit, onDismiss: () -> Unit) {
             isLoading = vm.isLoading,
             message = vm.message,
             positionPlace = vm.positionPlace(),
+            findingPositionAddress = vm.findingPositionAddress,
+            onPickPosition = {
+                // Saves the address there, looking it up first if it isn't known yet.
+                if (!pickingPosition) {
+                    pickingPosition = true
+                    scope.launch { vm.pickPosition()?.let(onPick); pickingPosition = false }
+                }
+            },
             onPick = onPick,
+            onUseTyped = onUseTyped,
             onPickOnMap = { onMap = true },
             onDismiss = onDismiss
         )
@@ -143,6 +155,9 @@ internal fun PlacePickerContent(
     message: String?,
     positionPlace: Place?,
     onPick: (Place) -> Unit,
+    findingPositionAddress: Boolean = false,
+    onPickPosition: () -> Unit = { positionPlace?.let(onPick) },
+    onUseTyped: ((String) -> Unit)? = null,
     onPickOnMap: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
@@ -162,16 +177,24 @@ internal fun PlacePickerContent(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            if (canSearch) {
+            // A plan can name a place without a pin, so it gets the box even without a place service.
+            if (canSearch || onUseTyped != null) {
                 item {
                     OutlinedTextField(
                         value = query,
                         onValueChange = onQueryChange,
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        placeholder = { Text("Search places or addresses") },
+                        placeholder = { Text(if (canSearch) "Search places or addresses" else "Name the place") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                     )
+                }
+            }
+            if (onUseTyped != null && query.isNotBlank()) {
+                item {
+                    PlaceRow(Icons.Default.EditLocationAlt, "Use “${query.trim()}”", "Without a pin on the map") {
+                        onUseTyped(query.trim())
+                    }
                 }
             }
             if (message != null) {
@@ -181,7 +204,10 @@ internal fun PlacePickerContent(
             }
             if (showingNearby && positionPlace != null) {
                 item {
-                    PlaceRow(Icons.Default.MyLocation, "My position", positionPlace.name) { onPick(positionPlace) }
+                    // The address once it's known; coordinates only without one.
+                    val detail = if (findingPositionAddress) "Finding the address…"
+                    else listOf(positionPlace.name, positionPlace.address).filter { it.isNotBlank() }.joinToString(", ")
+                    PlaceRow(Icons.Default.MyLocation, "My position", detail, onClick = onPickPosition)
                 }
             }
             if (showingNearby) {
@@ -308,7 +334,7 @@ private fun PlacePickerPreview() {
             showingNearby = true,
             isLoading = false,
             message = null,
-            positionPlace = Place("48.8462, 2.3464", "", 48.8462, 2.3464),
+            positionPlace = Place("5 Rue Soufflot", "75005 Paris, France", 48.8462, 2.3464),
             onPick = {},
             onDismiss = {}
         )

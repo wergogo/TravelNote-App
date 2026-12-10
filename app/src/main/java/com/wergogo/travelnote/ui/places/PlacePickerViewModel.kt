@@ -26,6 +26,13 @@ class PlacePickerViewModel(private val search: PlaceSearch) : ViewModel() {
     var message by mutableStateOf<String?>(null)
         private set
 
+    /** The street address at the phone's position, once looked up; null before that, or offline. */
+    var positionAddress by mutableStateOf<Place?>(null)
+        private set
+    /** True while the address at the phone's position is being looked up. */
+    var findingPositionAddress by mutableStateOf(false)
+        private set
+
     private var position: Pair<Double, Double>? = null
     private var searchJob: Job? = null
 
@@ -41,6 +48,12 @@ class PlacePickerViewModel(private val search: PlaceSearch) : ViewModel() {
                 .onSuccess { nearby = it; message = null }
                 .onFailure { message = "Couldn't load places near you. Check your connection." }
             isLoading = false
+        }
+        // "My position" shows, and saves, the address there rather than raw coordinates.
+        viewModelScope.launch {
+            findingPositionAddress = true
+            positionAddress = search.addressAt(lat, lng).getOrNull()?.copy(lat = lat, lng = lng, distanceMeters = null)
+            findingPositionAddress = false
         }
     }
 
@@ -75,9 +88,22 @@ class PlacePickerViewModel(private val search: PlaceSearch) : ViewModel() {
             ?: Place(name = coordinatesLabel(lat, lng), address = "", lat = lat, lng = lng)
     }
 
-    /** The phone's position as a place named by its coordinates, for when no names are available. */
+    /**
+     * "My position" as shown: the street address there once known, else its coordinates (before
+     * the lookup ends, or without a connection or a place service).
+     */
     fun positionPlace(): Place? = position?.let { (lat, lng) ->
-        Place(name = coordinatesLabel(lat, lng), address = "", lat = lat, lng = lng)
+        positionAddress ?: Place(name = coordinatesLabel(lat, lng), address = "", lat = lat, lng = lng)
+    }
+
+    /**
+     * The place "My position" saves: the address there, looked up now if it isn't known yet, like
+     * a dropped pin. Coordinates only when there's no address to be had. Null before the position
+     * is known.
+     */
+    suspend fun pickPosition(): Place? {
+        val (lat, lng) = position ?: return null
+        return positionAddress ?: placeAt(lat, lng)
     }
 
     companion object {

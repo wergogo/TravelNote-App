@@ -136,6 +136,9 @@ class AddEventViewModel(
         placeAddress = ""
     }
 
+    /** The plan no longer has a place. */
+    fun clearPlace() = onLocationNameChange("")
+
     /** The "Now" chip's time: the current time, rounded up to 5 minutes. */
     val nowChoice: String get() = defaultPlanTime(clock())
 

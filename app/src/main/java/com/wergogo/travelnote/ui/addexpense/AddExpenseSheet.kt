@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,6 +20,7 @@ import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.OptionGrid
 import com.wergogo.travelnote.ui.components.PayerSelector
+import com.wergogo.travelnote.ui.components.PlaceField
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.components.expenseCategoryOptions
 import com.wergogo.travelnote.ui.places.PlacePickerDialog
@@ -143,23 +142,13 @@ internal fun AddExpenseContent(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Place: a named spot from the picker, or just the position
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    if (placeLabel.isBlank()) {
-                        Text("No place", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        Text(placeLabel, style = MaterialTheme.typography.bodyMedium)
-                        if (placeAddress.isNotBlank()) {
-                            Text(placeAddress, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-                if (placeLabel.isNotBlank()) TextButton(onClick = onClearPlace) { Text("Remove") }
-                TextButton(onClick = onChoosePlace) { Text(if (placeLabel.isBlank()) "Add place" else "Change") }
-            }
+            // Place: the same field as a plan's, a named spot from the picker
+            PlaceField(
+                name = placeLabel,
+                address = placeAddress,
+                onChoose = onChoosePlace,
+                onClear = onClearPlace
+            )
 
             // Payer selector
             if (members.size > 1) {

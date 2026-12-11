@@ -12,7 +12,7 @@ Version 1.0.3 adds:
 - times in the phone's 12- or 24-hour style, and amounts with currency symbols (a plain $ for
   every dollar), with new trips in Canadian dollars;
 - Material 3 1.5 with expressive motion, and a screenshot of every preview;
-- a release APK with 64-bit ARM native code only (about 24 MB, map engine included);
+- a release APK with 64-bit ARM native code only (about 22 MB, map engine included);
 - an accessibility pass: text contrast to WCAG AA, layouts that hold at the largest font size,
   and screen-reader labels that read each plan as one item;
 - editable notes, a progress bar while a trip or day loads, and form problems shown at their field;

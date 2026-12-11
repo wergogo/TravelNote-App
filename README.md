@@ -138,3 +138,5 @@ Where the project stands, and what each version added: [STATUS.md](STATUS.md).
 Map tiles by [OpenFreeMap](https://openfreemap.org/), place search powered by
 [Geoapify](https://www.geoapify.com/), map and place data
 © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+
+Profile avatar icons by [Freepik](https://www.freepik.com/).

@@ -9,6 +9,7 @@ import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.repository.FakeTripRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -45,13 +46,19 @@ class CreateTripViewModelTest {
     }
 
     @Test
+    fun `a new trip starts in Canadian dollars`() = runTest {
+        assertEquals("CAD", vm.currency)
+        assertFalse(vm.hasChanges)
+    }
+
+    @Test
     fun `blank name shows validation error and does not call repository`() = runTest {
         fillValidForm()
         vm.name = "   "
 
         assertNull(vm.createTrip())
 
-        assertEquals("Name is required", vm.errorMessage)
+        assertEquals("Give the trip a name", vm.fieldErrors[TripField.NAME])
         assertEquals(0, trips.createCalls)
     }
 
@@ -62,7 +69,7 @@ class CreateTripViewModelTest {
 
         assertNull(vm.createTrip())
 
-        assertEquals("Dates are required", vm.errorMessage)
+        assertEquals("Choose the trip's dates", vm.fieldErrors[TripField.DATES])
         assertEquals(0, trips.createCalls)
     }
 
@@ -73,7 +80,7 @@ class CreateTripViewModelTest {
 
         assertNull(vm.createTrip())
 
-        assertEquals("Dates are required", vm.errorMessage)
+        assertEquals("Choose the trip's dates", vm.fieldErrors[TripField.DATES])
         assertEquals(0, trips.createCalls)
     }
 
@@ -85,7 +92,7 @@ class CreateTripViewModelTest {
 
         assertNull(vm.createTrip())
 
-        assertEquals("End date cannot be before start date", vm.errorMessage)
+        assertEquals("End the trip on or after its first day", vm.fieldErrors[TripField.DATES])
         assertEquals(0, trips.createCalls)
     }
 
@@ -96,7 +103,7 @@ class CreateTripViewModelTest {
 
         assertNull(vm.createTrip())
 
-        assertEquals("Invalid date format", vm.errorMessage)
+        assertEquals("Choose the trip's dates again", vm.fieldErrors[TripField.DATES])
         assertEquals(0, trips.createCalls)
     }
 
@@ -232,7 +239,47 @@ class CreateTripViewModelTest {
 
         assertNull(vm.createTrip())
 
-        assertNotNull(vm.errorMessage)
+        assertEquals("Enter a budget like 2500, or leave it empty", vm.fieldErrors[TripField.BUDGET])
         assertEquals(0, trips.createCalls)
+    }
+
+    @Test
+    fun `a new trip has changes once anything is typed or chosen`() = runTest {
+        assertFalse(vm.hasChanges)
+
+        vm.coverId = "cover_snow"
+
+        assertTrue(vm.hasChanges)
+    }
+
+    // ---- submitting ----
+
+    @Test
+    fun `submitting creates the trip once even when tapped twice, then gives the trip's id`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        trips.gate = gate
+        fillValidForm()
+
+        vm.submit()
+        vm.submit()
+        runCurrent()
+        assertNull(vm.createdTripId)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, trips.createCalls)
+        assertEquals("trip-1", vm.createdTripId)
+    }
+
+    @Test
+    fun `a failed submit stays on the form with the error`() = runTest {
+        trips.createResult = Result.failure(Exception("offline"))
+        fillValidForm()
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertNull(vm.createdTripId)
+        assertEquals("offline", vm.errorMessage)
     }
 }

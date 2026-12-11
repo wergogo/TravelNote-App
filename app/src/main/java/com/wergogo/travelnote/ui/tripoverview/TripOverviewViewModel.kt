@@ -17,6 +17,7 @@ import com.wergogo.travelnote.util.generateDateKeys
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.launch
 
 data class DaySummary(
@@ -43,6 +44,18 @@ class TripOverviewViewModel(
     private val _daySummaries = MutableStateFlow<Map<String, DaySummary>>(emptyMap())
     val daySummaries: StateFlow<Map<String, DaySummary>> = _daySummaries.asStateFlow()
 
+    private val _tripMissing = MutableStateFlow(false)
+    /** True once the trip turns out not to exist: deleted, or no longer readable by this user. */
+    val tripMissing: StateFlow<Boolean> = _tripMissing.asStateFlow()
+
+    private val _plansLoaded = MutableStateFlow(false)
+    /**
+     * True once every day of the trip has answered with its plans and spending, so a slow
+     * connection shows progress instead of "nothing planned" and $0.00. It stays true when the
+     * trip changes later, which keeps the page from flickering on every edit.
+     */
+    val plansLoaded: StateFlow<Boolean> = _plansLoaded.asStateFlow()
+
     val currentUserId: String?
         get() = authRepo.currentUserId
 
@@ -50,7 +63,10 @@ class TripOverviewViewModel(
 
     init {
         viewModelScope.launch {
-            tripRepo.observeTrip(tripId).collect { _trip.value = it }
+            tripRepo.observeTrip(tripId).collect {
+                _trip.value = it
+                _tripMissing.value = it == null
+            }
         }
         viewModelScope.launch {
             tripRepo.observeMembers(tripId).collect { _members.value = it }
@@ -59,7 +75,12 @@ class TripOverviewViewModel(
             _trip.filterNotNull().collect { trip ->
                 spendingJob?.cancel()
                 val dateKeys = generateDateKeys(trip.startDate, trip.endDate)
-                if (dateKeys.isEmpty()) { _spent.value = 0.0; _daySummaries.value = emptyMap(); return@collect }
+                if (dateKeys.isEmpty()) {
+                    _spent.value = 0.0
+                    _daySummaries.value = emptyMap()
+                    _plansLoaded.value = true
+                    return@collect
+                }
 
                 spendingJob = viewModelScope.launch {
                     // Per-day summary flows (events + expense totals)
@@ -77,10 +98,14 @@ class TripOverviewViewModel(
 
                     combine(summaryFlows) { pairs ->
                         pairs.toMap()
+                    }.onCompletion { cause ->
+                        // A day that failed without answering ends the wait; cancelling doesn't.
+                        if (cause == null) _plansLoaded.value = true
                     }.collect { summaryMap ->
                         _daySummaries.value = summaryMap
                         // totalExpense already includes event costs
                         _spent.value = summaryMap.values.sumOf { it.totalExpense }
+                        _plansLoaded.value = true
                     }
                 }
             }

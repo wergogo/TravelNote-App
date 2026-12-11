@@ -12,7 +12,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,7 +25,6 @@ import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.PrimaryButton
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
-import kotlinx.coroutines.launch
 
 @Composable
 fun JoinTripScreen(
@@ -36,19 +35,14 @@ fun JoinTripScreen(
     val vm: JoinTripViewModel = viewModel {
         JoinTripViewModel(app.container.tripRepository)
     }
-    val coroutineScope = rememberCoroutineScope()
+    LaunchedEffect(vm.joinedTripId) { vm.joinedTripId?.let(onJoinSuccess) }
 
     JoinTripContent(
         joinCode = vm.joinCode,
         onCodeChange = vm::onCodeChange,
         errorMessage = vm.errorMessage,
         isLoading = vm.isLoading,
-        onJoin = {
-            coroutineScope.launch {
-                val id = vm.joinTrip()
-                if (id != null) onJoinSuccess(id)
-            }
-        },
+        onJoin = vm::submit,
         onBack = onBack
     )
 }
@@ -63,7 +57,7 @@ internal fun JoinTripContent(
     onBack: () -> Unit
 ) {
     Scaffold(
-        topBar = { AppTopBar("Join a Trip", onBack = onBack) }
+        topBar = { AppTopBar("Join a trip", onBack = onBack) }
     ) { innerPadding ->
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -82,7 +76,7 @@ internal fun JoinTripContent(
             OutlinedTextField(
                 value = joinCode,
                 onValueChange = onCodeChange,
-                label = { Text("Join Code") },
+                label = { Text("Join code") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                 modifier = Modifier.fillMaxWidth()
@@ -95,7 +89,7 @@ internal fun JoinTripContent(
                 )
             }
             PrimaryButton(
-                text = "Join Trip",
+                text = "Join trip",
                 enabled = !isLoading,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = onJoin

@@ -14,8 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -26,10 +24,11 @@ import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.data.model.Trip
 import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.ui.components.AppTopBar
+import com.wergogo.travelnote.ui.components.rememberJoinCodeCopier
 import com.wergogo.travelnote.ui.theme.Success
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
-import kotlinx.coroutines.launch
 import com.wergogo.travelnote.util.DefaultImages
+import com.wergogo.travelnote.util.formatMoney
 
 @Composable
 fun MembersScreen(
@@ -44,8 +43,12 @@ fun MembersScreen(
     val trip by vm.trip.collectAsState()
     val members by vm.members.collectAsState()
     val memberSpending by vm.memberSpending.collectAsState()
-    val coroutineScope = rememberCoroutineScope()
-    val clipboardManager = LocalClipboardManager.current
+    val busy by vm.busy.collectAsState()
+    val message by vm.message.collectAsState()
+    val left by vm.left.collectAsState()
+    // Back to the trip list only once leaving or deleting actually worked.
+    LaunchedEffect(left) { if (left) onTripLeft() }
+    val copyJoinCode = rememberJoinCodeCopier()
 
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showLeaveDialog by remember { mutableStateOf(false) }
@@ -53,16 +56,16 @@ fun MembersScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete Trip?") },
+            title = { Text("Delete this trip?") },
             text = { Text("This will permanently delete the trip for all members.") },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteDialog = false
-                    coroutineScope.launch { vm.deleteTrip(); onTripLeft() }
+                    vm.deleteTrip()
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteDialog = false }) { Text("Keep") }
             }
         )
     }
@@ -70,16 +73,16 @@ fun MembersScreen(
     if (showLeaveDialog) {
         AlertDialog(
             onDismissRequest = { showLeaveDialog = false },
-            title = { Text("Leave Trip?") },
+            title = { Text("Leave this trip?") },
             text = { Text("You will no longer have access to this trip.") },
             confirmButton = {
                 TextButton(onClick = {
                     showLeaveDialog = false
-                    coroutineScope.launch { vm.leaveTrip(); onTripLeft() }
+                    vm.leaveTrip()
                 }) { Text("Leave") }
             },
             dismissButton = {
-                TextButton(onClick = { showLeaveDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showLeaveDialog = false }) { Text("Stay") }
             }
         )
     }
@@ -90,10 +93,13 @@ fun MembersScreen(
         memberSpending = memberSpending,
         currency = trip?.currency ?: "USD",
         isOwner = vm.currentUserId == trip?.ownerId,
-        onCopyCode = { clipboardManager.setText(AnnotatedString(trip?.joinCode ?: "")) },
-        onRegenerateCode = { coroutineScope.launch { vm.regenerateJoinCode() } },
+        onCopyCode = { trip?.joinCode?.takeIf { it.isNotBlank() }?.let(copyJoinCode) },
+        onRegenerateCode = vm::regenerateJoinCode,
         onDeleteTrip = { showDeleteDialog = true },
         onLeaveTrip = { showLeaveDialog = true },
+        busy = busy,
+        message = message,
+        onMessageShown = vm::clearMessage,
         onBack = onBack
     )
 }
@@ -109,10 +115,21 @@ internal fun MembersContent(
     onRegenerateCode: () -> Unit,
     onDeleteTrip: () -> Unit,
     onLeaveTrip: () -> Unit,
+    busy: Boolean = false,
+    message: String? = null,
+    onMessageShown: () -> Unit = {},
     onBack: () -> Unit
 ) {
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(message) {
+        message?.let {
+            snackbar.showSnackbar(it)
+            onMessageShown()
+        }
+    }
     Scaffold(
-        topBar = { AppTopBar("Members", onBack = onBack) }
+        topBar = { AppTopBar("Members", onBack = onBack) },
+        snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
@@ -127,7 +144,7 @@ internal fun MembersContent(
                 item {
                     ElevatedCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
-                            Text("Join Code", style = MaterialTheme.typography.titleSmall)
+                            Text("Join code", style = MaterialTheme.typography.titleSmall)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = joinCode,
@@ -137,7 +154,7 @@ internal fun MembersContent(
                                 IconButton(onClick = onCopyCode) {
                                     Icon(Icons.Default.ContentCopy, contentDescription = "Copy")
                                 }
-                                IconButton(onClick = onRegenerateCode) {
+                                IconButton(onClick = onRegenerateCode, enabled = !busy) {
                                     Icon(Icons.Default.Refresh, contentDescription = "Regenerate")
                                 }
                             }
@@ -180,7 +197,7 @@ internal fun MembersContent(
                     val spent = memberSpending[member.userId] ?: 0.0
                     if (spent > 0) {
                         Text(
-                            text = "%.2f %s".format(spent, currency),
+                            text = formatMoney(currency, spent),
                             style = MaterialTheme.typography.bodyMedium,
                             color = Success
                         )
@@ -200,19 +217,21 @@ internal fun MembersContent(
                         if (isOwner) {
                             OutlinedButton(
                                 onClick = onDeleteTrip,
+                                enabled = !busy,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.error
                                 )
                             ) {
-                                Text("Delete Trip")
+                                Text(if (busy) "Deleting…" else "Delete trip")
                             }
                         } else {
                             OutlinedButton(
                                 onClick = onLeaveTrip,
+                                enabled = !busy,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Leave Trip")
+                                Text(if (busy) "Leaving…" else "Leave trip")
                             }
                         }
                     }

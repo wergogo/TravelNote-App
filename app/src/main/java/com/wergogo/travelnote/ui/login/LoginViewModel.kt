@@ -24,6 +24,10 @@ class LoginViewModel(private val authRepo: AuthRepository) : ViewModel() {
 
     // returns true on success so screen can navigate
     suspend fun login(): Boolean {
+        if (email.isBlank() || password.isEmpty()) {
+            errorMessage = "Enter your email and password"
+            return false
+        }
         isLoading = true
         errorMessage = null
         val result = authRepo.login(email.trim(), password)

@@ -18,6 +18,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertFalse
 
 class DayDetailViewModelTest {
     @get:Rule val mainRule = MainDispatcherRule()
@@ -49,6 +50,24 @@ class DayDetailViewModelTest {
         assertEquals(events, vm.events.value)
         assertEquals(expenses, vm.expenses.value)
         assertEquals(notes, vm.notes.value)
+    }
+
+    @Test
+    fun `the day counts as loaded only once plans, expenses and notes have all answered`() = runTest {
+        days.holdBack("t1", date)
+
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertFalse(vm.loaded.value)
+
+        days.setEvents("t1", date, emptyList())
+        days.setExpenses("t1", date, emptyList())
+        advanceUntilIdle()
+        assertFalse(vm.loaded.value)
+
+        days.setNotes("t1", date, emptyList())
+        advanceUntilIdle()
+        assertTrue(vm.loaded.value)
     }
 
     @Test
@@ -115,44 +134,54 @@ class DayDetailViewModelTest {
     }
 
     @Test
-    fun `deleteEvent targets this trip, date and event id`() = runTest {
+    fun `deleting selected entries removes each one from this trip and date`() = runTest {
         val vm = viewModel()
 
-        val result = vm.deleteEvent("e1")
+        vm.deleteEntries(listOf(EntryKeys.event("e1"), EntryKeys.expense("x1"), EntryKeys.note("n1")))
+        advanceUntilIdle()
 
-        assertTrue(result.isSuccess)
         assertEquals(listOf(Target("t1", date, "e1")), days.deletedEvents)
-    }
-
-    @Test
-    fun `deleteExpense targets this trip, date and expense id`() = runTest {
-        val vm = viewModel()
-
-        val result = vm.deleteExpense("x1")
-
-        assertTrue(result.isSuccess)
         assertEquals(listOf(Target("t1", date, "x1")), days.deletedExpenses)
-    }
-
-    @Test
-    fun `deleteNote targets this trip, date and note id`() = runTest {
-        val vm = viewModel()
-
-        val result = vm.deleteNote("n1")
-
-        assertTrue(result.isSuccess)
         assertEquals(listOf(Target("t1", date, "n1")), days.deletedNotes)
+        assertNull(vm.deleteMessage.value)
     }
 
     @Test
-    fun `delete failures are returned to the caller`() = runTest {
-        days.deleteEventResult = Result.failure(Exception("Not allowed: event"))
+    fun `when some deletes fail the message says how many`() = runTest {
         days.deleteExpenseResult = Result.failure(Exception("Not allowed: expense"))
-        days.deleteNoteResult = Result.failure(Exception("Not allowed: note"))
         val vm = viewModel()
 
-        assertEquals("Not allowed: event", vm.deleteEvent("e1").exceptionOrNull()?.message)
-        assertEquals("Not allowed: expense", vm.deleteExpense("x1").exceptionOrNull()?.message)
-        assertEquals("Not allowed: note", vm.deleteNote("n1").exceptionOrNull()?.message)
+        vm.deleteEntries(listOf(EntryKeys.event("e1"), EntryKeys.expense("x1")))
+        advanceUntilIdle()
+
+        assertEquals(listOf(Target("t1", date, "e1")), days.deletedEvents)
+        assertEquals("Couldn't delete 1 of 2 entries. Check your connection and try again.", vm.deleteMessage.value)
+    }
+
+    @Test
+    fun `when every delete fails the message says nothing was deleted`() = runTest {
+        days.deleteNoteResult = Result.failure(Exception("offline"))
+        val vm = viewModel()
+
+        vm.deleteEntries(listOf(EntryKeys.note("n1")))
+        advanceUntilIdle()
+
+        assertEquals("Couldn't delete that. Check your connection and try again.", vm.deleteMessage.value)
+
+        vm.clearDeleteMessage()
+        assertNull(vm.deleteMessage.value)
+    }
+
+    @Test
+    fun `a trip deleted while one of its days is open is reported as missing`() = runTest {
+        trips.tripsSource.value = listOf(Trip(id = "t1", name = "Rome"))
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertFalse(vm.tripMissing.value)
+
+        trips.tripsSource.value = emptyList()
+        advanceUntilIdle()
+
+        assertTrue(vm.tripMissing.value)
     }
 }

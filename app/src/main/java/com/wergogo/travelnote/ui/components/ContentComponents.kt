@@ -19,11 +19,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.wergogo.travelnote.data.model.ExpenseCategory
-import com.wergogo.travelnote.ui.theme.CategoryFood
-import com.wergogo.travelnote.ui.theme.CategoryOther
-import com.wergogo.travelnote.ui.theme.CategoryShopping
-import com.wergogo.travelnote.ui.theme.CategoryStay
-import com.wergogo.travelnote.ui.theme.CategoryTransport
 import com.wergogo.travelnote.ui.theme.Success
 import com.wergogo.travelnote.util.DefaultImages
 import com.wergogo.travelnote.util.formatMoney
@@ -43,9 +38,10 @@ fun AuthorTag(
     modifier: Modifier = Modifier
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        // The name is printed beside it, so TalkBack shouldn't read it twice.
         Image(
             painter = painterResource(DefaultImages.avatar(avatarId)),
-            contentDescription = nickname,
+            contentDescription = null,
             modifier = Modifier
                 .size(20.dp)
                 .clip(CircleShape),
@@ -72,13 +68,7 @@ fun CategoryChip(
     category: ExpenseCategory,
     modifier: Modifier = Modifier
 ) {
-    val color = when (category) {
-        ExpenseCategory.FOOD -> CategoryFood
-        ExpenseCategory.TRANSPORT -> CategoryTransport
-        ExpenseCategory.SHOPPING -> CategoryShopping
-        ExpenseCategory.ACCOMMODATION -> CategoryStay
-        ExpenseCategory.OTHER -> CategoryOther
-    }
+    val color = category.color
     SuggestionChip(
         onClick = {},
         label = {

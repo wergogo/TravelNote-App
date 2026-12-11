@@ -5,7 +5,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,9 +20,11 @@ import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.BottomNavTab
 import com.wergogo.travelnote.ui.components.EmptyState
 import com.wergogo.travelnote.ui.components.PrimaryButton
+import com.wergogo.travelnote.ui.components.SecondaryButton
 import com.wergogo.travelnote.ui.components.TravelNoteBottomNav
 import com.wergogo.travelnote.ui.components.TripCard
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
+import java.time.LocalDate
 
 @Composable
 fun HomeScreen(
@@ -38,10 +39,13 @@ fun HomeScreen(
     }
     val trips by vm.trips.collectAsState()
     val isLoading by vm.isLoading.collectAsState()
+    val loadError by vm.loadError.collectAsState()
 
     HomeContent(
         trips = trips,
         isLoading = isLoading,
+        loadError = loadError,
+        onRetry = vm::retry,
         onTripClick = onTripClick,
         onCreateTrip = onCreateTrip,
         onJoinTrip = onJoinTrip,
@@ -49,23 +53,28 @@ fun HomeScreen(
     )
 }
 
+/**
+ * The trip list. Planning a trip is the main action, so it's the coral floating button; joining
+ * with a friend's code sits in the top bar. [today] is a parameter for previews and tests.
+ */
 @Composable
 internal fun HomeContent(
     trips: List<Trip>,
     isLoading: Boolean,
+    loadError: String? = null,
+    onRetry: () -> Unit = {},
     onTripClick: (String) -> Unit,
     onCreateTrip: () -> Unit,
     onJoinTrip: () -> Unit,
-    onProfileClick: () -> Unit
+    onProfileClick: () -> Unit,
+    today: LocalDate = LocalDate.now()
 ) {
     var selectedTab by remember { mutableStateOf(BottomNavTab.TRIPS) }
 
     Scaffold(
         topBar = {
-            AppTopBar(title = "My Trips", actions = {
-                IconButton(onClick = onCreateTrip) {
-                    Icon(Icons.Default.Add, contentDescription = "New trip")
-                }
+            AppTopBar(title = "My trips", actions = {
+                TextButton(onClick = onJoinTrip) { Text("Join with a code") }
             })
         },
         bottomBar = {
@@ -76,10 +85,13 @@ internal fun HomeContent(
             )
         },
         floatingActionButton = {
+            // Material hides an extended button's text from TalkBack, so the icon carries the name.
             ExtendedFloatingActionButton(
-                text = { Text("Join Trip") },
-                icon = { Icon(Icons.Default.GroupAdd, contentDescription = null) },
-                onClick = onJoinTrip
+                text = { Text("New trip") },
+                icon = { Icon(Icons.Default.Add, contentDescription = "New trip") },
+                onClick = onCreateTrip,
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary
             )
         }
     ) { innerPadding ->
@@ -94,30 +106,67 @@ internal fun HomeContent(
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
-                trips.isEmpty() -> {
+                loadError != null && trips.isEmpty() -> {
                     EmptyState(
-                        message = "No trips yet",
+                        message = loadError,
+                        modifier = Modifier.align(Alignment.Center),
+                        action = { PrimaryButton("Retry", onRetry) }
+                    )
+                }
+                trips.isEmpty() -> {
+                    // A new account's first screen: both ways into a trip.
+                    EmptyState(
+                        message = "Plan a trip, or join one with a code from a friend.",
                         modifier = Modifier.align(Alignment.Center),
                         action = {
-                            PrimaryButton("Create a Trip", onCreateTrip)
+                            PrimaryButton("Create a trip", onCreateTrip)
+                            SecondaryButton("Join with a code", onJoinTrip)
                         }
                     )
                 }
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        // Room at the bottom so the last card can scroll above the floating button.
+                        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 88.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        // The list below may be out of date: say so and offer a retry.
+                        if (loadError != null) {
+                            item { LoadErrorBanner(message = loadError, onRetry = onRetry) }
+                        }
                         items(trips) { trip ->
                             TripCard(
                                 trip = trip,
-                                onClick = { onTripClick(trip.id) }
+                                onClick = { onTripClick(trip.id) },
+                                today = today
                             )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LoadErrorBanner(message: String, onRetry: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.weight(1f).padding(vertical = 12.dp)
+            )
+            TextButton(onClick = onRetry) { Text("Retry") }
         }
     }
 }
@@ -163,7 +212,8 @@ private fun HomeScreenWithTripsPreview() {
             onTripClick = {},
             onCreateTrip = {},
             onJoinTrip = {},
-            onProfileClick = {}
+            onProfileClick = {},
+            today = LocalDate.of(2026, 7, 5)
         )
     }
 }
@@ -175,6 +225,22 @@ private fun HomeScreenEmptyPreview() {
         HomeContent(
             trips = emptyList(),
             isLoading = false,
+            onTripClick = {},
+            onCreateTrip = {},
+            onJoinTrip = {},
+            onProfileClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun HomeScreenErrorPreview() {
+    TravelnoteTheme {
+        HomeContent(
+            trips = emptyList(),
+            isLoading = false,
+            loadError = "Couldn't load your trips. Check your connection and try again.",
             onTripClick = {},
             onCreateTrip = {},
             onJoinTrip = {},

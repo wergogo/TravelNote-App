@@ -10,36 +10,33 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -48,10 +45,31 @@ import com.wergogo.travelnote.TravelNoteApplication
 import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.ui.components.AppTopBar
 import com.wergogo.travelnote.ui.components.CoverPicker
-import com.wergogo.travelnote.ui.components.PrimaryButton
+import com.wergogo.travelnote.ui.components.CurrencyPicker
+import com.wergogo.travelnote.ui.components.rememberDiscardGuard
+import com.wergogo.travelnote.ui.components.rememberErrorScroll
+import com.wergogo.travelnote.ui.components.supportingError
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.DefaultImages
-import kotlinx.coroutines.launch
+import com.wergogo.travelnote.util.currencyPrefix
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import com.wergogo.travelnote.ui.components.FieldChrome
+import com.wergogo.travelnote.ui.components.FieldPair
+import com.wergogo.travelnote.ui.components.FormSaveBar
+import com.wergogo.travelnote.ui.components.widestTextWidth
+import com.wergogo.travelnote.util.tripFieldDate
+import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,65 +81,50 @@ fun CreateTripScreen(
     val vm: CreateTripViewModel = viewModel {
         CreateTripViewModel(app.container.tripRepository)
     }
-    val coroutineScope = rememberCoroutineScope()
+    LaunchedEffect(vm.createdTripId) { vm.createdTripId?.let(onTripCreated) }
     var showCoverPicker by remember { mutableStateOf(false) }
-    var showDatePicker by remember { mutableStateOf<String?>(null) }  // "start" or "end"
+    var choosingDates by remember { mutableStateOf(false) }
 
     TripFormContent(
-        title = "New Trip",
+        title = "New trip",
         coverId = vm.coverId,
         name = vm.name,
-        onNameChange = { vm.name = it },
+        onNameChange = { vm.name = it; vm.fieldEdited(TripField.NAME) },
         destination = vm.destination,
         onDestinationChange = { vm.destination = it },
         startDate = vm.startDate,
-        onStartDateClick = { showDatePicker = "start" },
         endDate = vm.endDate,
-        onEndDateClick = { showDatePicker = "end" },
+        onDatesClick = { choosingDates = true },
         totalBudget = vm.totalBudget,
-        onTotalBudgetChange = { vm.totalBudget = it },
+        onTotalBudgetChange = { vm.totalBudget = it; vm.fieldEdited(TripField.BUDGET) },
         currency = vm.currency,
         onCurrencyChange = { vm.currency = it },
         visibility = vm.visibility,
         onVisibilityChange = { vm.visibility = it },
         errorMessage = vm.errorMessage,
+        fieldErrors = vm.fieldErrors,
+        hasChanges = vm.hasChanges,
+        discardTitle = "Discard this trip?",
         isLoading = vm.isLoading,
-        buttonText = "Create Trip",
-        onSubmit = {
-            coroutineScope.launch {
-                val id = vm.createTrip()
-                if (id != null) onTripCreated(id)
-            }
-        },
+        buttonText = "Create trip",
+        onSubmit = vm::submit,
         onCoverClick = { showCoverPicker = true },
         onBack = onBack
     )
 
-    // Date picker dialog
-    if (showDatePicker != null) {
-        val datePickerState = rememberDatePickerState()
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = null },
-            confirmButton = {
-                TextButton(onClick = {
-                    val millis = datePickerState.selectedDateMillis
-                    if (millis != null) {
-                        val formatted = java.time.Instant.ofEpochMilli(millis)
-                            .atZone(java.time.ZoneId.of("UTC"))
-                            .toLocalDate()
-                            .toString()  // "yyyy-MM-dd"
-                        if (showDatePicker == "start") vm.startDate = formatted
-                        else vm.endDate = formatted
-                    }
-                    showDatePicker = null
-                }) { Text("OK") }
+    // Start and end in one dialog
+    if (choosingDates) {
+        TripDatesDialog(
+            startDate = vm.startDate,
+            endDate = vm.endDate,
+            onPick = { start, end ->
+                vm.startDate = start
+                vm.endDate = end
+                vm.fieldEdited(TripField.DATES)
+                choosingDates = false
             },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = null }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
+            onDismiss = { choosingDates = false }
+        )
     }
 
     // Cover picker
@@ -143,9 +146,8 @@ internal fun TripFormContent(
     destination: String,
     onDestinationChange: (String) -> Unit,
     startDate: String,
-    onStartDateClick: () -> Unit,
     endDate: String,
-    onEndDateClick: () -> Unit,
+    onDatesClick: () -> Unit,
     totalBudget: String,
     onTotalBudgetChange: (String) -> Unit,
     currency: String,
@@ -153,14 +155,23 @@ internal fun TripFormContent(
     visibility: TripVisibility,
     onVisibilityChange: (TripVisibility) -> Unit,
     errorMessage: String?,
+    fieldErrors: Map<TripField, String> = emptyMap(),
+    hasChanges: Boolean = false,                   // leaving then asks first, with discardTitle
+    discardTitle: String = "Discard your changes?",
     isLoading: Boolean,
     buttonText: String,
     onSubmit: () -> Unit,
     onCoverClick: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    today: LocalDate = LocalDate.now()   // dates in this year leave the year out
 ) {
+    val leave = rememberDiscardGuard(hasChanges, discardTitle, onBack)
+    // After a try that found problems, scroll to the first one.
+    val scrollTo = rememberErrorScroll(TripField.entries, fieldErrors)
     Scaffold(
-        topBar = { AppTopBar(title, onBack = onBack) }
+        topBar = { AppTopBar(title, onBack = leave) },
+        // Create or Save stays in reach under the form, above the keyboard.
+        bottomBar = { FormSaveBar(buttonText, onSubmit, enabled = !isLoading, errorMessage = errorMessage) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -183,21 +194,36 @@ internal fun TripFormContent(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
-                TextButton(
+                // A dark pill, so it reads on any cover.
+                Surface(
                     onClick = onCoverClick,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(8.dp)
-                ) { Text("Change Cover", color = Color.White) }
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(start = 12.dp, top = 8.dp, end = 14.dp, bottom = 8.dp)
+                    ) {
+                        Icon(Icons.Outlined.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Change cover", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
             }
 
             // 2. Trip name
             OutlinedTextField(
                 value = name,
                 onValueChange = onNameChange,
-                label = { Text("Trip Name") },
+                label = { Text("Trip name") },
+                isError = TripField.NAME in fieldErrors,
+                supportingText = supportingError(fieldErrors[TripField.NAME]),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(scrollTo.getValue(TripField.NAME))
             )
 
             // 3. Destination
@@ -209,91 +235,106 @@ internal fun TripFormContent(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // 4. Date row
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(modifier = Modifier.weight(1f)) {
-                    OutlinedTextField(
-                        value = startDate,
-                        onValueChange = {},
-                        label = { Text("Start") },
-                        readOnly = true,
-                        trailingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.CalendarMonth,
-                                contentDescription = "Pick start date"
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Box(modifier = Modifier.matchParentSize().clickable { onStartDateClick() })
-                }
-                Box(modifier = Modifier.weight(1f)) {
-                    OutlinedTextField(
-                        value = endDate,
-                        onValueChange = {},
-                        label = { Text("End") },
-                        readOnly = true,
-                        trailingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.CalendarMonth,
-                                contentDescription = "Pick end date"
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Box(modifier = Modifier.matchParentSize().clickable { onEndDateClick() })
-                }
+            // 4. Dates: "Sat, Aug 1" on one line each, side by side when they fit, else stacked.
+            //    Either opens one dialog for both; the message goes under both.
+            val datesError = fieldErrors[TripField.DATES]
+            val start = tripFieldDate(startDate, today)
+            val end = tripFieldDate(endDate, today)
+            FieldPair(
+                fieldWidth = widestTextWidth(listOf("Start", "End", start, end), MaterialTheme.typography.bodyLarge) + FieldChrome,
+                first = { modifier -> DateField("Start", start, datesError, onDatesClick, modifier) },
+                second = { modifier -> DateField("End", end, datesError, onDatesClick, modifier) },
+                modifier = Modifier.bringIntoViewRequester(scrollTo.getValue(TripField.DATES))
+            )
+
+            if (datesError != null) {
+                Text(
+                    datesError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(start = 16.dp)
+                )
             }
 
-            // 5. Budget row
+            // 5. Budget row: the two fields share the width so "Currency" never wraps
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = totalBudget,
                     onValueChange = onTotalBudgetChange,
                     label = { Text("Budget") },
+                    // Follows the currency chosen beside it.
+                    prefix = currencyPrefix(currency).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                    isError = TripField.BUDGET in fieldErrors,
+                    supportingText = supportingError(fieldErrors[TripField.BUDGET]),
+                    singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1.1f).bringIntoViewRequester(scrollTo.getValue(TripField.BUDGET))
+                )
+                CurrencyPicker(
+                    currency = currency,
+                    onCurrencyChange = onCurrencyChange,
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedTextField(
-                    value = currency,
-                    onValueChange = onCurrencyChange,
-                    label = { Text("Currency") },
-                    singleLine = true,
-                    modifier = Modifier.width(88.dp)
-                )
             }
 
-            // 6. Visibility toggle
-            Text("Allow others to join", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = visibility == TripVisibility.OPEN,
-                    onClick = { onVisibilityChange(TripVisibility.OPEN) },
-                    label = { Text("Open") }
-                )
-                FilterChip(
-                    selected = visibility == TripVisibility.LOCKED,
-                    onClick = { onVisibilityChange(TripVisibility.LOCKED) },
-                    label = { Text("Private") }
-                )
+            // 6. Who can join: one switch that says what it allows. The whole row toggles it.
+            val open = visibility == TripVisibility.OPEN
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = open,
+                        role = Role.Switch,
+                        onValueChange = { onVisibilityChange(if (it) TripVisibility.OPEN else TripVisibility.LOCKED) }
+                    )
+                    .padding(vertical = 4.dp)
+            ) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Others can join with the code", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "The code is on the trip's Members page.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = open, onCheckedChange = null)
             }
-
-            // 7. Error message
-            if (errorMessage != null) {
-                Text(
-                    text = errorMessage,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            // 8. Submit button
-            PrimaryButton(
-                text = buttonText,
-                enabled = !isLoading,
-                onClick = onSubmit
-            )
         }
+    }
+}
+
+/**
+ * A trip date: tapping anywhere on it opens the dates dialog. The text field only gives the look;
+ * the layer on top takes the tap and tells TalkBack the date, and any problem with it.
+ */
+@Composable
+private fun DateField(label: String, value: String, error: String?, onClick: () -> Unit, modifier: Modifier) {
+    Box(modifier) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
+            isError = error != null,
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusProperties { canFocus = false }
+                .clearAndSetSemantics { }
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(top = 8.dp)   // the outline starts below the floating label
+                .clip(OutlinedTextFieldDefaults.shape)
+                .clickable(onClickLabel = "Choose the trip's dates", role = Role.Button, onClick = onClick)
+                .semantics {
+                    contentDescription = "$label, ${value.ifEmpty { "not set" }}"
+                    if (error != null) error(error)
+                }
+        )
     }
 }
 
@@ -302,28 +343,28 @@ internal fun TripFormContent(
 private fun CreateTripScreenPreview() {
     TravelnoteTheme {
         TripFormContent(
-            title = "New Trip",
+            title = "New trip",
             coverId = "cover_beach",
             name = "Summer Vacation",
             onNameChange = {},
             destination = "Bali, Indonesia",
             onDestinationChange = {},
             startDate = "2026-08-01",
-            onStartDateClick = {},
             endDate = "2026-08-10",
-            onEndDateClick = {},
+            onDatesClick = {},
             totalBudget = "2500",
             onTotalBudgetChange = {},
-            currency = "USD",
+            currency = "CAD",
             onCurrencyChange = {},
             visibility = TripVisibility.OPEN,
             onVisibilityChange = {},
             errorMessage = null,
             isLoading = false,
-            buttonText = "Create Trip",
+            buttonText = "Create trip",
             onSubmit = {},
             onCoverClick = {},
-            onBack = {}
+            onBack = {},
+            today = LocalDate.of(2026, 7, 1)
         )
     }
 }
@@ -333,28 +374,60 @@ private fun CreateTripScreenPreview() {
 private fun CreateTripScreenEmptyPreview() {
     TravelnoteTheme {
         TripFormContent(
-            title = "New Trip",
+            title = "New trip",
             coverId = "cover_mountains",
             name = "",
             onNameChange = {},
             destination = "",
             onDestinationChange = {},
             startDate = "",
-            onStartDateClick = {},
             endDate = "",
-            onEndDateClick = {},
+            onDatesClick = {},
             totalBudget = "",
             onTotalBudgetChange = {},
-            currency = "USD",
+            currency = "CAD",
             onCurrencyChange = {},
             visibility = TripVisibility.OPEN,
             onVisibilityChange = {},
             errorMessage = null,
             isLoading = false,
-            buttonText = "Create Trip",
+            buttonText = "Create trip",
             onSubmit = {},
             onCoverClick = {},
-            onBack = {}
+            onBack = {},
+            today = LocalDate.of(2026, 7, 1)
+        )
+    }
+}
+
+/** The largest font on a small phone: dates stay on one line, one above the other. */
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, fontScale = 2f)
+@Composable
+private fun CreateTripLargeFontPreview() {
+    TravelnoteTheme {
+        TripFormContent(
+            title = "New trip",
+            coverId = "cover_beach",
+            name = "Summer Vacation",
+            onNameChange = {},
+            destination = "Bali, Indonesia",
+            onDestinationChange = {},
+            startDate = "2026-08-01",
+            endDate = "2026-08-10",
+            onDatesClick = {},
+            totalBudget = "2500",
+            onTotalBudgetChange = {},
+            currency = "CAD",
+            onCurrencyChange = {},
+            visibility = TripVisibility.OPEN,
+            onVisibilityChange = {},
+            errorMessage = null,
+            isLoading = false,
+            buttonText = "Create trip",
+            onSubmit = {},
+            onCoverClick = {},
+            onBack = {},
+            today = LocalDate.of(2026, 7, 1)
         )
     }
 }

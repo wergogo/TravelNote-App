@@ -12,8 +12,12 @@ import com.wergogo.travelnote.data.model.Trip
 import com.wergogo.travelnote.data.model.TripDraft
 import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.data.repository.TripRepository
+import com.wergogo.travelnote.util.generateDateKeys
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
@@ -48,7 +52,8 @@ class FirebaseTripRepository(
         val reg = tripsRef
             .whereArrayContains("memberIds", uid)
             .addSnapshotListener { snap, err ->
-                if (err != null) { close(); return@addSnapshotListener }
+                // Passed on, so the Home screen can say so and offer a retry instead of spinning.
+                if (err != null) { close(err); return@addSnapshotListener }
                 trySend(snap?.documents?.mapNotNull { it.toTrip() } ?: emptyList())
             }
         awaitClose { reg.remove() }
@@ -57,7 +62,8 @@ class FirebaseTripRepository(
     override fun observeTrip(tripId: String): Flow<Trip?> = callbackFlow {
         val reg = tripsRef.document(tripId)
             .addSnapshotListener { snap, err ->
-                if (err != null) { close(); return@addSnapshotListener }
+                // Unreadable (e.g. this user was removed from the trip): report it as gone.
+                if (err != null) { trySend(null); close(); return@addSnapshotListener }
                 trySend(snap?.takeIf { it.exists() }?.toTrip())
             }
         awaitClose { reg.remove() }
@@ -219,21 +225,34 @@ class FirebaseTripRepository(
         return try {
             val uid = auth.currentUser?.uid ?: return Result.failure(Exception("Not logged in"))
             val tripRef = tripsRef.document(tripId)
-            val code = tripRef.get().await().getString("joinCode")
+            val tripDoc = tripRef.get().await()
+            val ownCode = tripDoc.getString("joinCode")?.takeIf { joinCodeBelongsTo(it, tripId) }
             val memberRefs = tripRef.collection("members").get().await().documents.map { it.reference }
+            val contentRefs = dayContentRefs(tripDoc)
 
-            // One batch: member records, the join-code record, the trip itself, and a tombstone.
-            // Firestore keeps a deleted document's sub-collections (days, entries), so the tombstone
-            // stops anyone re-creating this id to read them.
-            val batch = firestore.batch()
-            memberRefs.forEach { batch.delete(it) }
-            if (code != null && joinCodeBelongsTo(code, tripId)) batch.delete(joinCodesRef.document(code))
-            batch.delete(tripRef)
-            batch.set(
-                deletedTripsRef.document(tripId),
-                mapOf("deletedBy" to uid, "deletedAt" to FieldValue.serverTimestamp())
-            )
-            batch.commit().await()
+            // Days and entries go first, while the owner is still a member (the rules allow it
+            // only then). Firestore keeps a deleted document's sub-collections, so without this
+            // they would stay in the database for good.
+            val batches = contentRefs.chunked(MAX_WRITES_PER_BATCH).map { chunk ->
+                firestore.batch().apply { chunk.forEach { delete(it) } }
+            }.toMutableList()
+
+            // Then one batch: member records, the join-code record, the trip itself, and a
+            // tombstone, which stops anyone re-creating this id to reach anything left behind.
+            batches += firestore.batch().apply {
+                memberRefs.forEach { delete(it) }
+                ownCode?.let { delete(joinCodesRef.document(it)) }
+                delete(tripRef)
+                set(
+                    deletedTripsRef.document(tripId),
+                    mapOf("deletedBy" to uid, "deletedAt" to FieldValue.serverTimestamp())
+                )
+            }
+
+            // Every batch is handed to Firestore before any is awaited. Firestore sends writes in
+            // the order they were made, so the content still goes before the trip, and leaving the
+            // screen part-way can't stop the delete after only some of it is gone.
+            batches.map { it.commit() }.forEach { it.await() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -305,6 +324,23 @@ class FirebaseTripRepository(
             record.getString("tripId") != tripDoc.id && tripDoc.getString("ownerId") == uid ->
                 regenerateJoinCode(tripDoc.id).getOrThrow()
         }
+    }
+
+    /**
+     * The trip's day documents (stays) and every entry under its days. A day that only has
+     * entries has no document of its own, so each date in the trip's range is checked as well as
+     * each day document found.
+     */
+    private suspend fun dayContentRefs(tripDoc: DocumentSnapshot): List<DocumentReference> = coroutineScope {
+        val daysRef = tripDoc.reference.collection("days")
+        val dayDocs = daysRef.get().await().documents.map { it.reference }
+        val dateKeys = generateDateKeys(tripDoc.getString("startDate") ?: "", tripDoc.getString("endDate") ?: "")
+        val entries = (dateKeys + dayDocs.map { it.id }).distinct().flatMap { dateKey ->
+            ENTRY_KINDS.map { kind ->
+                async { daysRef.document(dateKey).collection(kind).get().await().documents.map { it.reference } }
+            }
+        }.awaitAll().flatten()
+        entries + dayDocs
     }
 
     private suspend fun joinCodeBelongsTo(code: String, tripId: String): Boolean =

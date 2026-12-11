@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -19,8 +20,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,91 +37,87 @@ import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.ui.theme.Success
 import com.wergogo.travelnote.ui.theme.Warning
 import com.wergogo.travelnote.util.DefaultImages
+import com.wergogo.travelnote.util.TripPhase
 import com.wergogo.travelnote.util.formatMoney
+import com.wergogo.travelnote.util.tripDateRangeLabel
+import com.wergogo.travelnote.util.tripPhase
+import com.wergogo.travelnote.util.tripPhaseLabel
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
-/** A card showing trip cover image, name, date range, member avatars, and status pill. */
+/**
+ * A trip on Home: its cover, name, "destination · dates", where today falls (the same pill as on
+ * the trip's page) and how many are going. [today] is a parameter for previews and tests.
+ */
 @Composable
 fun TripCard(
     trip: Trip,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    today: LocalDate = LocalDate.now()
 ) {
     Card(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
+        // White, like the trip page's day rows.
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column {
-            // Cover image
+            // Cover image: decoration, as the trip's name is printed below it.
             Image(
                 painter = painterResource(DefaultImages.cover(trip.coverId)),
-                contentDescription = trip.name,
+                contentDescription = null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(120.dp),
                 contentScale = ContentScale.Crop
             )
-            Column(Modifier.padding(12.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = trip.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TripStatusPill(trip)
-                }
-                Spacer(Modifier.height(4.dp))
+            Column(Modifier.padding(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 14.dp)) {
+                Text(text = trip.name, style = MaterialTheme.typography.titleMedium)
+                val dates = tripDateRangeLabel(trip.startDate, trip.endDate)
                 Text(
-                    text = formatDateRange(trip.startDate, trip.endDate),
-                    style = MaterialTheme.typography.bodySmall,
+                    text = if (trip.destination.isBlank()) dates else "${trip.destination} · $dates",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(8.dp))
-                if (trip.memberIds.isNotEmpty()) {
-                    Text(
-                        text = "${trip.memberIds.size} member${if (trip.memberIds.size != 1) "s" else ""}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tripPhase(trip.startDate, trip.endDate, today)?.let { TripPhasePill(it) }
+                    Spacer(Modifier.weight(1f))
+                    if (trip.memberIds.isNotEmpty()) {
+                        Text(
+                            text = "${trip.memberIds.size} member${if (trip.memberIds.size != 1) "s" else ""}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+/**
+ * Where today falls against a trip's dates: "Day 5 of 12" in teal, "Starts in 7 days" in light
+ * coral, "Ended Aug 17" in sand. A plain label, not a chip, and its words keep 4.5:1 or more.
+ */
 @Composable
-private fun TripStatusPill(trip: Trip) {
-    val today = LocalDate.now()
-    val label = try {
-        val start = LocalDate.parse(trip.startDate)
-        val end = LocalDate.parse(trip.endDate)
-        when {
-            today.isBefore(start) -> "Upcoming"
-            today.isAfter(end) -> "Past"
-            else -> "Active"
-        }
-    } catch (e: Exception) { "—" }
-
-    val color = when (label) {
-        "Active" -> Success
-        "Past" -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.primary
+fun TripPhasePill(phase: TripPhase, modifier: Modifier = Modifier) {
+    val (container, content) = when (phase) {
+        is TripPhase.During -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
+        is TripPhase.Before -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        is TripPhase.After -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    SuggestionChip(
-        onClick = {},
-        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-        colors = SuggestionChipDefaults.suggestionChipColors(
-            containerColor = color.copy(alpha = 0.12f),
-            labelColor = color
+    Surface(color = container, contentColor = content, shape = CircleShape, modifier = modifier) {
+        Text(
+            tripPhaseLabel(phase),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
-    )
+    }
 }
 
 /** Overlapping circular avatar row for trip member display. */
@@ -200,7 +196,7 @@ fun BudgetBar(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "${formatMoney(currency, spent)} spent / ${"%.2f".format(total)} total",
+                text = "${formatMoney(currency, spent)} spent / ${formatMoney(currency, total)} total",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -215,9 +211,13 @@ fun BudgetBar(
     }
 }
 
-private fun formatDateRange(start: String, end: String): String = try {
-    val fmt = DateTimeFormatter.ofPattern("MMM d")
-    val s = LocalDate.parse(start).format(fmt)
-    val e = LocalDate.parse(end).format(fmt)
-    "$s \u2013 $e"
-} catch (e: Exception) { "$start \u2013 $end" }
+/** Shown in place of a trip's screens once it has been deleted or the user is no longer a member. */
+@Composable
+fun TripUnavailable(onBackToTrips: () -> Unit, modifier: Modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        EmptyState(
+            message = "This trip is no longer available. It may have been deleted, or you're no longer a member.",
+            action = { PrimaryButton(text = "Back to my trips", onClick = onBackToTrips) }
+        )
+    }
+}

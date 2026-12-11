@@ -106,9 +106,17 @@ class FirebaseDayRepository(
             "type" to draft.type.name.lowercase(),
             "time" to draft.time,
             "cost" to draft.cost,
-            "flightNumber" to draft.flightNumber,
-            "depAirport" to draft.depAirport,
-            "arrAirport" to draft.arrAirport,
+            // Route fields keep the keys flights have always used, so 1.0.2 still reads flights.
+            "flightNumber" to draft.carrier,
+            "depAirport" to draft.departFrom,
+            "arrAirport" to draft.arriveAt,
+            "arrivalTime" to draft.arrivalTime,
+            "arrivesNextDay" to draft.arrivesNextDay,
+            "booking" to draft.booking,
+            // A place's position; deleted when the place is removed, so no stale pin is left.
+            "lat" to (draft.lat ?: FieldValue.delete()),
+            "lng" to (draft.lng ?: FieldValue.delete()),
+            "placeAddress" to draft.placeAddress,
             "title" to draft.title,
             "locationName" to draft.locationName,
             "authorId" to author.first,
@@ -149,12 +157,13 @@ class FirebaseDayRepository(
             "amount" to draft.amount,
             "description" to draft.description,
             "placeLabel" to draft.placeLabel,
+            "placeAddress" to draft.placeAddress,
+            "lat" to (draft.lat ?: FieldValue.delete()),
+            "lng" to (draft.lng ?: FieldValue.delete()),
             "authorId" to author.first,
             "authorNickname" to author.second,
             "authorAvatarId" to author.third
         )
-        if (draft.lat != null) data["lat"] = draft.lat
-        if (draft.lng != null) data["lng"] = draft.lng
         if (draft.expenseId == null) {
             data["createdAt"] = FieldValue.serverTimestamp()
             // Who actually added the entry; the payer is stored separately in authorId.
@@ -174,17 +183,23 @@ class FirebaseDayRepository(
     override suspend fun addNote(
         tripId: String, dateKey: String, draft: NoteDraft
     ): Result<Unit> = try {
-        val author = currentAuthor()
-        dayRef(tripId, dateKey).collection("notes").add(
-            mapOf(
-                "text" to draft.text,
-                "authorId" to author.first,
-                "authorNickname" to author.second,
-                "authorAvatarId" to author.third,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "createdBy" to auth.currentUser?.uid
-            )
-        ).await()
+        val notes = dayRef(tripId, dateKey).collection("notes")
+        if (draft.noteId != null) {
+            // An edit changes the words only: the rules keep a note's author and createdBy fixed.
+            notes.document(draft.noteId).set(mapOf("text" to draft.text), SetOptions.merge()).await()
+        } else {
+            val author = currentAuthor()
+            notes.add(
+                mapOf(
+                    "text" to draft.text,
+                    "authorId" to author.first,
+                    "authorNickname" to author.second,
+                    "authorAvatarId" to author.third,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "createdBy" to auth.currentUser?.uid
+                )
+            ).await()
+        }
         Result.success(Unit)
     } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
 
@@ -214,16 +229,21 @@ class FirebaseDayRepository(
     // ── Document mappers ──────────────────────────────────────────────────────
 
     private fun com.google.firebase.firestore.DocumentSnapshot.toEvent(): Event? = try {
-        val typeStr = getString("type") ?: "activity"
-        val type = if (typeStr == "flight") EventType.FLIGHT else EventType.ACTIVITY
+        val type = EventType.fromStored(getString("type"))
         Event(
             id = id,
             type = type,
             time = getString("time") ?: "",
             cost = getDouble("cost") ?: 0.0,
-            flightNumber = getString("flightNumber") ?: "",
-            depAirport = getString("depAirport") ?: "",
-            arrAirport = getString("arrAirport") ?: "",
+            carrier = getString("flightNumber") ?: "",
+            departFrom = getString("depAirport") ?: "",
+            arriveAt = getString("arrAirport") ?: "",
+            arrivalTime = getString("arrivalTime") ?: "",
+            arrivesNextDay = getBoolean("arrivesNextDay") ?: false,
+            booking = getString("booking") ?: "",
+            lat = getDouble("lat"),
+            lng = getDouble("lng"),
+            placeAddress = getString("placeAddress") ?: "",
             title = getString("title") ?: "",
             locationName = getString("locationName") ?: "",
             authorId = getString("authorId") ?: "",
@@ -250,6 +270,7 @@ class FirebaseDayRepository(
             lat = getDouble("lat"),
             lng = getDouble("lng"),
             placeLabel = getString("placeLabel") ?: "",
+            placeAddress = getString("placeAddress") ?: "",
             authorId = getString("authorId") ?: "",
             authorNickname = getString("authorNickname") ?: "",
             authorAvatarId = getString("authorAvatarId") ?: "avatar_01",

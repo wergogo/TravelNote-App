@@ -143,4 +143,14 @@ class RegisterViewModelTest {
             assertNull("error after editing $field", vm.errorMessage)
         }
     }
+
+    @Test
+    fun `an email that is not an address is rejected without contacting the server`() = runTest {
+        fillValidForm()
+        vm.onEmailChange("ann.example.com")
+
+        assertFalse(vm.register())
+        assertEquals("Enter a valid email address", vm.errorMessage)
+        assertEquals(0, auth.registerCalls)
+    }
 }

@@ -1,9 +1,9 @@
 # TravelNote
 
 A collaborative trip journal for Android. Create a trip, invite friends with a
-six-character code, and build a shared day-by-day itinerary of flights,
-activities, expenses and notes. Everything syncs in real time, and spending is
-tracked against the trip budget.
+six-character code, and build a shared day-by-day itinerary of flights, trains
+and other journeys, activities, expenses and notes. Everything syncs in real
+time, and spending is tracked against the trip budget.
 
 Built with **Kotlin**, **Jetpack Compose (Material 3)** and **Firebase**.
 
@@ -13,13 +13,20 @@ Built with **Kotlin**, **Jetpack Compose (Material 3)** and **Firebase**.
   change password, and an editable nickname and avatar.
 - **Trips:** name, destination, dates, budget, currency and cover art. Owners
   can edit or delete a trip; members can leave.
+- **Trip page:** an agenda of the days and their plans, with today highlighted
+  during the trip, the budget bar, and a map of the trip's places.
 - **Invite by code:** every trip gets a join code. Owners can regenerate it or
   lock the trip to stop new members joining.
-- **Day-by-day itinerary:** flights (flight number, departure and arrival
-  airports) and activities with time, location and cost, plus free-text notes.
-- **Expenses:** categorised expenses with optional GPS location tagging and a
-  "paid by" member. The trip shows a live budget bar, per-day totals, and how
-  much each member has paid.
+- **Day-by-day itinerary:** a timeline of journeys by plane, train, bus, ferry
+  or car (from, to, operator, arrival and booking code) and activities with a
+  time, place and cost, plus free-text notes. Times are picked on the clock
+  dial and shown in the phone's 12- or 24-hour style. A Select mode deletes
+  several entries at once.
+- **Places and maps:** search nearby places and addresses, use the phone's
+  location, or drop a pin on the map, for an activity or an expense.
+- **Expenses:** categorised expenses with an optional place and a "paid by"
+  member, shown with currency symbols. The trip shows a live budget bar,
+  per-day totals, and how much each member has paid.
 - **Real-time collaboration:** Firestore listeners keep every member's screens
   in sync, and each entry is tagged with the member who added or paid for it.
 
@@ -27,11 +34,13 @@ Built with **Kotlin**, **Jetpack Compose (Material 3)** and **Firebase**.
 
 | Area | Technology |
 | --- | --- |
-| UI | Jetpack Compose, Material 3, Navigation Compose |
+| UI | Jetpack Compose, Material 3 1.5 (expressive motion), Navigation Compose |
 | State | ViewModel, Compose state and `StateFlow`, Kotlin coroutines and `Flow` |
 | Backend | Firebase Authentication, Cloud Firestore (snapshot listeners) |
+| Maps and places | MapLibre Native with OpenFreeMap tiles, Geoapify place search |
 | Device | Fused Location Provider (Google Play services) |
-| Build | Gradle Kotlin DSL with a version catalog, AGP 9, Kotlin 2.2, min SDK 28, target SDK 36 |
+| Testing | JUnit, Robolectric, Roborazzi screenshots of every preview, Firestore rules tests on the emulator |
+| Build | Gradle Kotlin DSL with a version catalog, AGP 9.5, Kotlin 2.2, compile SDK 37, min SDK 28, target SDK 36 |
 
 ## Architecture
 
@@ -46,14 +55,16 @@ app/src/main/java/com/wergogo/travelnote/
 ├── data/
 │   ├── AppContainer.kt         # manual DI, created once in TravelNoteApplication
 │   ├── model/                  # domain models and form "draft" classes
+│   ├── places/                 # Geoapify place search
 │   ├── repository/             # Auth, Profile, Trip and Day repository interfaces
 │   └── source/firebase/        # Firestore/Auth implementations exposing Flows via callbackFlow
 ├── ui/
 │   ├── navigation/             # routes and NavHost
 │   ├── components/             # shared composables (TripCard, BudgetBar, pickers, …)
+│   ├── map/                    # the MapLibre map, shared by the place picker and trip map
 │   ├── theme/                  # Material 3 colours and typography
 │   └── <feature>/              # one package per screen: Screen + ViewModel
-└── util/                       # bundled image lookup, location helper
+└── util/                       # dates, times and money, bundled images, location helper
 ```
 
 Firestore data model:
@@ -95,7 +106,7 @@ rules. The script's header shows how to run it.
 
 ## Getting started
 
-**Requirements:** a recent Android Studio (JDK 21), Android SDK 36, and a
+**Requirements:** a recent Android Studio (JDK 21), Android SDK 37, and a
 Firebase project.
 
 1. Clone the repository.
@@ -106,25 +117,24 @@ Firebase project.
 3. Enable **Authentication → Email/Password** and create a **Cloud Firestore**
    database. Publish the rules in `firebase/firestore.rules` (Firestore →
    Rules).
-4. Open the project in Android Studio and run it, or from the command line:
+4. Optional, for place search: get a free API key at
+   [geoapify.com](https://www.geoapify.com/) and add `geoapify.api.key=YOUR_KEY`
+   to `local.properties`, which is gitignored. Without it, the place picker
+   still offers the phone's location and the map.
+5. Open the project in Android Studio and run it, or from the command line:
 
    ```bash
    ./gradlew installDebug
-   ./gradlew testDebugUnitTest   # ViewModel unit tests
+   ./gradlew testDebugUnitTest       # unit tests: ViewModels, helpers and form UI
+   ./gradlew recordRoborazziDebug    # renders every preview to app/build/outputs/roborazzi
    ```
 
 ## Status
 
-Version 1.0 was built as a university mobile-development course project. It is
-now being developed further as a personal project.
+Where the project stands, and what each version added: [STATUS.md](STATUS.md).
 
-Version 1.0.2 adds:
-- membership-based Firestore rules with emulator tests;
-- join-code lookups with atomic batched writes;
-- ViewModel unit tests;
-- R8 code and resource shrinking, which takes the release APK from ~60 MB to under 10 MB;
-- bug fixes:
-  - days list events in time order;
-  - amounts like "12,50" or "1,500" parse the same in any locale;
-  - location works on Android 12+;
-  - profile changes reach older entries.
+## Credits
+
+Map tiles by [OpenFreeMap](https://openfreemap.org/), place search powered by
+[Geoapify](https://www.geoapify.com/), map and place data
+© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.

@@ -11,8 +11,11 @@ import com.wergogo.travelnote.repository.FakeAuthRepository
 import com.wergogo.travelnote.repository.FakeDayRepository
 import com.wergogo.travelnote.repository.FakeTripRepository
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -152,33 +155,82 @@ class MembersViewModelTest {
     }
 
     @Test
-    fun `regenerateJoinCode returns the new code for this trip`() = runTest {
+    fun `a new join code is made for this trip`() = runTest {
         val vm = viewModel()
         trips.regenerateResult = Result.success("ZZZ999")
 
-        val result = vm.regenerateJoinCode()
+        vm.regenerateJoinCode()
+        advanceUntilIdle()
 
-        assertEquals("ZZZ999", result.getOrNull())
         assertEquals(listOf("t1"), trips.regeneratedTripIds)
+        assertNull(vm.message.value)
     }
 
     @Test
-    fun `leaveTrip and deleteTrip delegate to the repository for this trip`() = runTest {
+    fun `a failed new join code says so`() = runTest {
         val vm = viewModel()
-        trips.deleteResult = Result.failure(Exception("Owner only"))
+        trips.regenerateResult = Result.failure(Exception("offline"))
 
-        assertTrue(vm.leaveTrip().isSuccess)
-        assertEquals("Owner only", vm.deleteTrip().exceptionOrNull()?.message)
+        vm.regenerateJoinCode()
+        advanceUntilIdle()
 
-        assertEquals(listOf("t1"), trips.leftTripIds)
-        assertEquals(listOf("t1"), trips.deletedTripIds)
+        assertEquals("Couldn't make a new code. Check your connection and try again.", vm.message.value)
+        vm.clearMessage()
+        assertNull(vm.message.value)
     }
 
     @Test
-    fun `leaveTrip failure is returned to the caller`() = runTest {
+    fun `leaving the trip goes back to the trip list only when it worked`() = runTest {
         val vm = viewModel()
         trips.leaveResult = Result.failure(Exception("Owners cannot leave"))
 
-        assertEquals("Owners cannot leave", vm.leaveTrip().exceptionOrNull()?.message)
+        vm.leaveTrip()
+        advanceUntilIdle()
+
+        assertFalse(vm.left.value)
+        assertEquals("Couldn't leave the trip. Check your connection and try again.", vm.message.value)
+
+        trips.leaveResult = Result.success(Unit)
+        vm.leaveTrip()
+        advanceUntilIdle()
+
+        assertTrue(vm.left.value)
+        assertEquals(listOf("t1", "t1"), trips.leftTripIds)
+    }
+
+    @Test
+    fun `deleting the trip goes back to the trip list only when it worked`() = runTest {
+        val vm = viewModel()
+        trips.deleteResult = Result.failure(Exception("Owner only"))
+
+        vm.deleteTrip()
+        advanceUntilIdle()
+
+        assertFalse(vm.left.value)
+        assertEquals("Couldn't delete the trip. Check your connection and try again.", vm.message.value)
+
+        trips.deleteResult = Result.success(Unit)
+        vm.deleteTrip()
+        advanceUntilIdle()
+
+        assertTrue(vm.left.value)
+        assertEquals(listOf("t1", "t1"), trips.deletedTripIds)
+    }
+
+    @Test
+    fun `an action already running is not started twice`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        trips.gate = gate
+        val vm = viewModel()
+
+        vm.deleteTrip()
+        vm.deleteTrip()
+        runCurrent()
+        assertTrue(vm.busy.value)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(vm.busy.value)
+        assertEquals(listOf("t1"), trips.deletedTripIds)
     }
 }

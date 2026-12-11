@@ -15,6 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertNotNull
 
 class LoginViewModelTest {
     @get:Rule val mainRule = MainDispatcherRule()
@@ -25,6 +26,12 @@ class LoginViewModelTest {
     @Before
     fun setUp() {
         vm = LoginViewModel(auth)
+    }
+
+    /** A complete form, so login() goes on to the repository. */
+    private fun fillForm() {
+        vm.onEmailChange("ann@example.com")
+        vm.onPasswordChange("secret1")
     }
 
     @Test
@@ -42,6 +49,7 @@ class LoginViewModelTest {
 
     @Test
     fun `failed login returns false and surfaces the repository error message`() = runTest {
+        fillForm()
         auth.loginResult = Result.failure(Exception("Wrong password"))
 
         val ok = vm.login()
@@ -52,6 +60,7 @@ class LoginViewModelTest {
 
     @Test
     fun `failed login without a message falls back to a default message`() = runTest {
+        fillForm()
         auth.loginResult = Result.failure(Exception())
 
         vm.login()
@@ -61,6 +70,7 @@ class LoginViewModelTest {
 
     @Test
     fun `isLoading is true while logging in and false afterwards`() = runTest {
+        fillForm()
         val gate = CompletableDeferred<Unit>()
         auth.gate = gate
 
@@ -75,6 +85,7 @@ class LoginViewModelTest {
 
     @Test
     fun `isLoading is reset after a failed login`() = runTest {
+        fillForm()
         auth.loginResult = Result.failure(Exception("nope"))
 
         vm.login()
@@ -84,6 +95,7 @@ class LoginViewModelTest {
 
     @Test
     fun `editing a field clears the previous error`() = runTest {
+        fillForm()
         auth.loginResult = Result.failure(Exception("Wrong password"))
         vm.login()
         assertEquals("Wrong password", vm.errorMessage)
@@ -100,6 +112,7 @@ class LoginViewModelTest {
 
     @Test
     fun `a new login attempt clears the previous error on success`() = runTest {
+        fillForm()
         auth.loginResult = Result.failure(Exception("Wrong password"))
         vm.login()
         auth.loginResult = Result.success(Unit)
@@ -108,5 +121,20 @@ class LoginViewModelTest {
 
         assertTrue(ok)
         assertNull(vm.errorMessage)
+    }
+
+    @Test
+    fun `blank email or password shows a message without contacting the server`() = runTest {
+        vm.onEmailChange("   ")
+        vm.onPasswordChange("secret1")
+        assertFalse(vm.login())
+        assertNotNull(vm.errorMessage)
+
+        vm.onEmailChange("ann@example.com")
+        vm.onPasswordChange("")
+        assertFalse(vm.login())
+        assertNotNull(vm.errorMessage)
+
+        assertEquals(0, auth.loginCalls)
     }
 }

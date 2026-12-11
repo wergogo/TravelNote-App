@@ -64,12 +64,66 @@ class MoneyTest {
     // ── formatMoney ──────────────────────────────────────────────────────────
 
     @Test
-    fun `money is shown as currency then two decimals`() {
-        assertEquals("EUR 1234.50", formatMoney("EUR", 1234.5))
+    fun `listed currencies show their symbol with grouped digits`() {
+        assertEquals("$1,200.00", formatMoney("USD", 1200.0))
+        assertEquals("€38.50", formatMoney("EUR", 38.5))
+        assertEquals("$1,234,567.89", formatMoney("CAD", 1234567.89))
     }
 
     @Test
-    fun `a currency containing a percent sign is shown, not treated as a format code`() {
-        assertEquals("%x 12.50", formatMoney("%x", 12.5))
+    fun `every dollar reads as a plain $, also one typed with its letters before 1_0_3`() {
+        for (code in listOf("USD", "CAD", "AUD", "HKD", "TWD", "SGD")) {
+            assertEquals(code, "$12.50", formatMoney(code, 12.5))
+        }
+        assertEquals("$12.50", formatMoney("C$", 12.5))
+        assertEquals("$12.50", formatMoney(" us$ ", 12.5))
+        assertEquals("MX$12.50", formatMoney("MXN", 12.5))
+    }
+
+    @Test
+    fun `currencies without minor units show no decimals`() {
+        assertEquals("¥1,200", formatMoney("JPY", 1200.0))
+        assertEquals("₩15,000", formatMoney("KRW", 14999.6))
+    }
+
+    @Test
+    fun `a symbol that is the code itself is followed by a space`() {
+        assertEquals("CHF 12.00", formatMoney("CHF", 12.0))
+    }
+
+    @Test
+    fun `codes are matched ignoring case and spaces`() {
+        assertEquals("$5.00", formatMoney(" usd ", 5.0))
+    }
+
+    @Test
+    fun `amounts round half up`() {
+        assertEquals("$0.13", formatMoney("USD", 0.125))
+        assertEquals("¥3", formatMoney("JPY", 2.5))
+    }
+
+    @Test
+    fun `negative amounts put the sign before the symbol`() {
+        assertEquals("-$5.00", formatMoney("USD", -5.0))
+        assertEquals("$0.00", formatMoney("USD", -0.001))   // no "-" on a zero
+    }
+
+    @Test
+    fun `a currency typed as a symbol before the picker reads like one`() {
+        assertEquals("$885.00", formatMoney("$", 885.0))
+        assertEquals("€38.50", formatMoney(" € ", 38.5))
+        assertEquals("-$5.00", formatMoney("$", -5.0))
+    }
+
+    @Test
+    fun `unlisted currency text is shown before the amount`() {
+        assertEquals("Yen 1,234.50", formatMoney("Yen", 1234.5))
+        assertEquals("%x 12.50", formatMoney("%x", 12.5))   // a percent sign is not a format code
+    }
+
+    @Test
+    fun `formatting does not depend on the device locale`() {
+        Locale.setDefault(Locale.GERMANY)   // restored by localeRule
+        assertEquals("€1,234.50", formatMoney("EUR", 1234.5))
     }
 }

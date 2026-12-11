@@ -1,11 +1,24 @@
 package com.wergogo.travelnote.data.model
 
-enum class EventType { FLIGHT, ACTIVITY }
+/** What an event is. Every type except [ACTIVITY] is a journey from A to B: a "route". */
+enum class EventType {
+    ACTIVITY, FLIGHT, TRAIN, BUS, FERRY, CAR;
+
+    val isRoute: Boolean get() = this != ACTIVITY
+
+    companion object {
+        /** Reads a stored "flight", "train" …; anything else, or nothing, is an activity, as in 1.0.2. */
+        fun fromStored(value: String?): EventType =
+            entries.firstOrNull { it.name.equals(value?.trim(), ignoreCase = true) } ?: ACTIVITY
+    }
+}
 
 enum class ExpenseCategory {
     FOOD, TRANSPORT, SHOPPING, ACCOMMODATION, OTHER;
 
-    fun displayName(): String = name.lowercase().replaceFirstChar { it.uppercase() }
+    /** The category as people read it. Accommodation reads "Stay", like its card on the day screen. */
+    fun displayName(): String =
+        if (this == ACCOMMODATION) "Stay" else name.lowercase().replaceFirstChar { it.uppercase() }
 }
 
 enum class TripVisibility { OPEN, LOCKED }
@@ -53,13 +66,19 @@ data class Event(
     val type: EventType = EventType.ACTIVITY,
     val time: String = "",         // "HH:mm"
     val cost: Double = 0.0,
-    // Flight fields
-    val flightNumber: String = "",
-    val depAirport: String = "",
-    val arrAirport: String = "",
-    // Activity fields
+    // Route fields (flight, train, bus, ferry, car)
+    val departFrom: String = "",
+    val arriveAt: String = "",
+    val carrier: String = "",          // operator and number, e.g. "TGV 6611"
+    val arrivalTime: String = "",      // "HH:mm", optional
+    val arrivesNextDay: Boolean = false,
+    val booking: String = "",          // booking code or seat, optional
+    // Activity fields (a route also stores a readable title, which 1.0.2 shows)
     val title: String = "",
-    val locationName: String = "",
+    val locationName: String = "",     // place name, or text typed by hand
+    val lat: Double? = null,           // set when the place was picked
+    val lng: Double? = null,
+    val placeAddress: String = "",
     // Author snapshot
     val authorId: String = "",
     val authorNickname: String = "",
@@ -74,7 +93,8 @@ data class Expense(
     val description: String = "",
     val lat: Double? = null,
     val lng: Double? = null,
-    val placeLabel: String = "",
+    val placeLabel: String = "",       // place name (older entries: "48.8462, 2.3464")
+    val placeAddress: String = "",
     val authorId: String = "",
     val authorNickname: String = "",
     val authorAvatarId: String = "",

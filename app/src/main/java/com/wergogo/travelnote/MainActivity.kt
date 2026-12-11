@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.wergogo.travelnote.ui.components.ProvidePhoneClockStyle
 import com.wergogo.travelnote.ui.navigation.TravelNoteNavHost
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 
@@ -19,7 +20,9 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             TravelnoteTheme {
-                TravelNoteNavHost()
+                ProvidePhoneClockStyle {
+                    TravelNoteNavHost()
+                }
             }
         }
     }

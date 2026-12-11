@@ -132,7 +132,7 @@ internal fun LoginContent(
             Spacer(Modifier.height(16.dp))
 
             PrimaryButton(
-                text = "Sign In",
+                text = "Sign in",
                 enabled = !isLoading,
                 onClick = onSignIn
             )

@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -18,10 +19,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wergogo.travelnote.util.DefaultImages
 
@@ -43,14 +47,18 @@ fun AvatarPicker(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Opens straight to full height, with no half-open stop.
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState
     ) {
         Text(
-            text = "Choose Avatar",
+            text = "Choose an avatar",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier
                 .padding(horizontal = 16.dp)
@@ -100,14 +108,18 @@ fun CoverPicker(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Opens straight to full height, with no half-open stop.
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState
     ) {
         Text(
-            text = "Choose Trip Cover",
+            text = "Choose a cover",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier
                 .padding(horizontal = 16.dp)
@@ -148,13 +160,27 @@ fun CoverPicker(
 }
 
 /**
- * Centered empty state: icon resource + one-line message + optional CTA button.
+ * A thin wavy bar while a screen waits for its first data, in place of an empty state that would
+ * say there's nothing there yet.
+ */
+@Composable
+fun LoadingBar(modifier: Modifier = Modifier, sideMargin: Dp = 16.dp) {
+    LinearWavyProgressIndicator(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = sideMargin, vertical = 16.dp)
+    )
+}
+
+/**
+ * Centered empty state: a short message, then optional buttons ([action]) stacked under it. The
+ * buttons keep the message's side margins, so full-width ones don't touch the screen's edges.
  */
 @Composable
 fun EmptyState(
     message: String,
     modifier: Modifier = Modifier,
-    action: @Composable (() -> Unit)? = null
+    action: @Composable (ColumnScope.() -> Unit)? = null
 ) {
     Column(
         modifier = modifier,
@@ -170,7 +196,11 @@ fun EmptyState(
         )
         if (action != null) {
             Spacer(Modifier.height(16.dp))
-            action()
+            Column(
+                modifier = Modifier.padding(horizontal = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = action
+            )
         }
     }
 }

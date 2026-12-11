@@ -11,6 +11,7 @@ import com.wergogo.travelnote.data.repository.DayRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 
 /**
  * Controllable [DayRepository]. Observed data is keyed by (tripId, dateKey), so tests can feed
@@ -18,23 +19,31 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 class FakeDayRepository : DayRepository {
     private val days = mutableMapOf<Pair<String, String>, MutableStateFlow<Day>>()
-    private val events = mutableMapOf<Pair<String, String>, MutableStateFlow<List<Event>>>()
-    private val expenses = mutableMapOf<Pair<String, String>, MutableStateFlow<List<Expense>>>()
-    private val notes = mutableMapOf<Pair<String, String>, MutableStateFlow<List<Note>>>()
+    // Null until the list has "answered", for days held back with holdBack().
+    private val events = mutableMapOf<Pair<String, String>, MutableStateFlow<List<Event>?>>()
+    private val expenses = mutableMapOf<Pair<String, String>, MutableStateFlow<List<Expense>?>>()
+    private val notes = mutableMapOf<Pair<String, String>, MutableStateFlow<List<Note>?>>()
 
     private fun dayFlow(tripId: String, dateKey: String) =
         days.getOrPut(tripId to dateKey) { MutableStateFlow(Day(date = dateKey)) }
     private fun eventsFlow(tripId: String, dateKey: String) =
-        events.getOrPut(tripId to dateKey) { MutableStateFlow(emptyList()) }
+        events.getOrPut(tripId to dateKey) { MutableStateFlow<List<Event>?>(emptyList()) }
     private fun expensesFlow(tripId: String, dateKey: String) =
-        expenses.getOrPut(tripId to dateKey) { MutableStateFlow(emptyList()) }
+        expenses.getOrPut(tripId to dateKey) { MutableStateFlow<List<Expense>?>(emptyList()) }
     private fun notesFlow(tripId: String, dateKey: String) =
-        notes.getOrPut(tripId to dateKey) { MutableStateFlow(emptyList()) }
+        notes.getOrPut(tripId to dateKey) { MutableStateFlow<List<Note>?>(emptyList()) }
 
     fun setDay(tripId: String, dateKey: String, day: Day) { dayFlow(tripId, dateKey).value = day }
     fun setEvents(tripId: String, dateKey: String, list: List<Event>) { eventsFlow(tripId, dateKey).value = list }
     fun setExpenses(tripId: String, dateKey: String, list: List<Expense>) { expensesFlow(tripId, dateKey).value = list }
     fun setNotes(tripId: String, dateKey: String, list: List<Note>) { notesFlow(tripId, dateKey).value = list }
+
+    /** The day's events, expenses and notes stay silent, like a slow connection, until set. */
+    fun holdBack(tripId: String, dateKey: String) {
+        eventsFlow(tripId, dateKey).value = null
+        expensesFlow(tripId, dateKey).value = null
+        notesFlow(tripId, dateKey).value = null
+    }
 
     /** A write or delete call: which trip and day it targeted and, for deletes, which item. */
     data class Target(val tripId: String, val dateKey: String, val id: String? = null)
@@ -71,9 +80,9 @@ class FakeDayRepository : DayRepository {
     val deletedNotes = mutableListOf<Target>()
 
     override fun observeDay(tripId: String, dateKey: String): Flow<Day> = dayFlow(tripId, dateKey)
-    override fun observeEvents(tripId: String, dateKey: String): Flow<List<Event>> = eventsFlow(tripId, dateKey)
-    override fun observeExpenses(tripId: String, dateKey: String): Flow<List<Expense>> = expensesFlow(tripId, dateKey)
-    override fun observeNotes(tripId: String, dateKey: String): Flow<List<Note>> = notesFlow(tripId, dateKey)
+    override fun observeEvents(tripId: String, dateKey: String): Flow<List<Event>> = eventsFlow(tripId, dateKey).filterNotNull()
+    override fun observeExpenses(tripId: String, dateKey: String): Flow<List<Expense>> = expensesFlow(tripId, dateKey).filterNotNull()
+    override fun observeNotes(tripId: String, dateKey: String): Flow<List<Note>> = notesFlow(tripId, dateKey).filterNotNull()
 
     override suspend fun setStay(tripId: String, dateKey: String, name: String?, cost: Double?): Result<Unit> =
         Result.success(Unit) // not used by any ViewModel under test

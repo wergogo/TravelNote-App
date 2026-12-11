@@ -17,6 +17,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertFalse
 
 class TripOverviewViewModelTest {
     @get:Rule val mainRule = MainDispatcherRule()
@@ -52,6 +53,29 @@ class TripOverviewViewModelTest {
 
         assertEquals(listOf("2025-05-01", "2025-05-02", "2025-05-03"), vm.daySummaries.value.keys.toList())
         assertEquals(0.0, vm.spent.value, 0.0)
+    }
+
+    @Test
+    fun `the plans count as loaded only once every day has answered`() = runTest {
+        days.holdBack("t1", "2025-05-02")
+
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertFalse(vm.plansLoaded.value)
+
+        days.setEvents("t1", "2025-05-02", emptyList())
+        days.setExpenses("t1", "2025-05-02", emptyList())
+        advanceUntilIdle()
+        assertTrue(vm.plansLoaded.value)
+    }
+
+    @Test
+    fun `a trip without readable dates has no days to wait for`() = runTest {
+        trips.tripsSource.value = listOf(trip.copy(startDate = "", endDate = ""))
+        val vm = TripOverviewViewModel(auth, trips, days, "t1")
+        advanceUntilIdle()
+
+        assertTrue(vm.plansLoaded.value)
     }
 
     @Test
@@ -252,5 +276,18 @@ class TripOverviewViewModelTest {
 
         val ids = vm.daySummaries.value.getValue("2025-05-01").events.map { it.id }
         assertEquals(listOf("nine-thirty", "ten"), ids)
+    }
+
+    @Test
+    fun `a trip deleted while it is open is reported as missing`() = runTest {
+        trips.tripsSource.value = listOf(trip)
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertFalse(vm.tripMissing.value)
+
+        trips.tripsSource.value = emptyList()
+        advanceUntilIdle()
+
+        assertTrue(vm.tripMissing.value)
     }
 }

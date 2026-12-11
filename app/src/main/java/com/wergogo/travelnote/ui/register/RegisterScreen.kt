@@ -69,7 +69,7 @@ internal fun RegisterContent(
     var passwordVisible by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = { AppTopBar("Create Account") }
+        topBar = { AppTopBar("Create account") }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -83,7 +83,7 @@ internal fun RegisterContent(
             OutlinedTextField(
                 value = nickname,
                 onValueChange = onNicknameChange,
-                label = { Text("Display Name") },
+                label = { Text("Display name") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -118,7 +118,7 @@ internal fun RegisterContent(
             OutlinedTextField(
                 value = confirmPassword,
                 onValueChange = onConfirmPasswordChange,
-                label = { Text("Confirm Password") },
+                label = { Text("Confirm password") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 singleLine = true,
@@ -134,7 +134,7 @@ internal fun RegisterContent(
             }
 
             PrimaryButton(
-                text = "Create Account",
+                text = "Create account",
                 enabled = !isLoading,
                 onClick = onCreateAccount
             )

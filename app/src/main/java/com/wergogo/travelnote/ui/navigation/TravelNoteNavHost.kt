@@ -26,6 +26,7 @@ import com.wergogo.travelnote.ui.addevent.AddEventScreen
 import com.wergogo.travelnote.ui.addexpense.AddExpenseSheet
 import com.wergogo.travelnote.ui.addnote.AddNoteSheet
 import com.wergogo.travelnote.ui.changepassword.ChangePasswordScreen
+import com.wergogo.travelnote.ui.tripmap.TripMapScreen
 
 @Composable
 fun TravelNoteNavHost(
@@ -34,6 +35,13 @@ fun TravelNoteNavHost(
 ) {
     val app = LocalContext.current.applicationContext as TravelNoteApplication
     val container: AppContainer = app.container
+
+    // After a trip is deleted, left, or found gone: back to the trip list, dropping its screens.
+    val backToTrips: () -> Unit = {
+        navController.navigate(Screen.Home.route) {
+            popUpTo(Screen.Home.route) { inclusive = true }
+        }
+    }
 
     NavHost(
         navController = navController,
@@ -138,6 +146,19 @@ fun TravelNoteNavHost(
                 },
                 onEditTrip = { navController.navigate(Screen.EditTrip.route(tripId)) },
                 onMembersClick = { navController.navigate(Screen.Members.route(tripId)) },
+                onMapClick = { navController.navigate(Screen.TripMap.route(tripId)) },
+                onTripGone = backToTrips,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(
+            route = Screen.TripMap.route,
+            arguments = listOf(navArgument("tripId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val tripId = backStackEntry.arguments?.getString("tripId") ?: return@composable
+            TripMapScreen(
+                tripId = tripId,
+                onOpenDay = { dateKey -> navController.navigate(Screen.DayDetail.route(tripId, dateKey)) },
                 onBack = { navController.popBackStack() }
             )
         }
@@ -169,6 +190,14 @@ fun TravelNoteNavHost(
                 onAddExpense = { navController.navigate("expense/$tripId/$dateKey") },
                 onEditExpense = { expenseId -> navController.navigate("expense/$tripId/$dateKey?expenseId=$expenseId") },
                 onAddNote = { navController.navigate("note/$tripId/$dateKey") },
+                onEditNote = { noteId -> navController.navigate("note/$tripId/$dateKey?noteId=$noteId") },
+                onOpenDay = { otherDay ->
+                    // Hop to another day in place, so Back still returns to the trip page.
+                    navController.navigate(Screen.DayDetail.route(tripId, otherDay)) {
+                        popUpTo(Screen.DayDetail.route) { inclusive = true }
+                    }
+                },
+                onTripGone = backToTrips,
                 onBack = { navController.popBackStack() }
             )
         }
@@ -203,11 +232,7 @@ fun TravelNoteNavHost(
             MembersScreen(
                 tripId = tripId,
                 onBack = { navController.popBackStack() },
-                onTripLeft = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Home.route) { inclusive = true }
-                    }
-                }
+                onTripLeft = backToTrips
             )
         }
         composable(
@@ -234,17 +259,24 @@ fun TravelNoteNavHost(
             )
         }
         composable(
-            route = "note/{tripId}/{dateKey}",
+            route = "note/{tripId}/{dateKey}?noteId={noteId}",
             arguments = listOf(
                 navArgument("tripId") { type = NavType.StringType },
-                navArgument("dateKey") { type = NavType.StringType }
+                navArgument("dateKey") { type = NavType.StringType },
+                navArgument("noteId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
             )
         ) { backStackEntry ->
             val tripId = backStackEntry.arguments?.getString("tripId") ?: return@composable
             val dateKey = backStackEntry.arguments?.getString("dateKey") ?: return@composable
+            val noteId = backStackEntry.arguments?.getString("noteId")
             AddNoteSheet(
                 tripId = tripId,
                 dateKey = dateKey,
+                noteId = noteId,
                 onSaved = { navController.popBackStack() },
                 onBack = { navController.popBackStack() }
             )

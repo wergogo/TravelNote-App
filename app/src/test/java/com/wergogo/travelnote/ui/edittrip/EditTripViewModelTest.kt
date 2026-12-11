@@ -8,6 +8,7 @@ import com.wergogo.travelnote.data.model.Trip
 import com.wergogo.travelnote.data.model.TripDraft
 import com.wergogo.travelnote.data.model.TripVisibility
 import com.wergogo.travelnote.repository.FakeTripRepository
+import com.wergogo.travelnote.ui.createtrip.TripField
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -15,7 +16,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -110,7 +110,7 @@ class EditTripViewModelTest {
 
         assertFalse(vm.saveChanges())
 
-        assertEquals("Name is required", vm.errorMessage)
+        assertEquals("Give the trip a name", vm.fieldErrors[TripField.NAME])
         assertEquals(0, trips.updateCalls)
     }
 
@@ -121,7 +121,7 @@ class EditTripViewModelTest {
 
         assertFalse(vm.saveChanges())
 
-        assertEquals("Dates are required", vm.errorMessage)
+        assertEquals("Choose the trip's dates", vm.fieldErrors[TripField.DATES])
         assertEquals(0, trips.updateCalls)
     }
 
@@ -169,7 +169,7 @@ class EditTripViewModelTest {
 
         assertFalse(vm.saveChanges())
 
-        assertNotNull(vm.errorMessage)
+        assertEquals("End the trip on or after its first day", vm.fieldErrors[TripField.DATES])
         assertEquals(0, trips.updateCalls)
     }
 
@@ -207,7 +207,49 @@ class EditTripViewModelTest {
 
         assertFalse(vm.saveChanges())
 
-        assertNotNull(vm.errorMessage)
+        assertEquals("Enter a budget like 2500, or leave it empty", vm.fieldErrors[TripField.BUDGET])
         assertNull(trips.lastUpdate)
+    }
+
+    @Test
+    fun `an edited trip has changes only once something differs from what loaded`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertFalse(vm.hasChanges)
+
+        vm.destination = "Akureyri"
+
+        assertTrue(vm.hasChanges)
+    }
+
+    // ---- submitting ----
+
+    @Test
+    fun `submitting saves once even when tapped twice, then reports it saved`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        trips.gate = gate
+        val vm = viewModel().also { advanceUntilIdle() }   // the trip is loaded
+
+        vm.submit()
+        vm.submit()
+        runCurrent()
+        assertFalse(vm.saved)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, trips.updateCalls)
+        assertTrue(vm.saved)
+    }
+
+    @Test
+    fun `a failed submit stays on the form with the error`() = runTest {
+        trips.updateResult = Result.failure(Exception("offline"))
+        val vm = viewModel().also { advanceUntilIdle() }   // the trip is loaded
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertFalse(vm.saved)
+        assertEquals("offline", vm.errorMessage)
     }
 }

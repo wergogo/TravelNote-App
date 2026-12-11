@@ -14,6 +14,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 
 class HomeViewModelTest {
     // Standard dispatcher: init coroutines only run when the test advances them.
@@ -72,5 +74,32 @@ class HomeViewModelTest {
 
         assertEquals(1, vm.trips.value.size)
         assertFalse(vm.isLoading.value)
+    }
+
+    @Test
+    fun `a failed trips listener stops loading and shows an error`() = runTest {
+        trips.tripsError = IllegalStateException("PERMISSION_DENIED")
+
+        val vm = HomeViewModel(trips)
+        advanceUntilIdle()
+
+        assertFalse(vm.isLoading.value)
+        assertNotNull(vm.loadError.value)
+    }
+
+    @Test
+    fun `retry loads the trips after a failure`() = runTest {
+        trips.tripsError = IllegalStateException("offline")
+        val vm = HomeViewModel(trips)
+        advanceUntilIdle()
+
+        trips.tripsError = null
+        trips.tripsSource.value = listOf(Trip(id = "t1", name = "Rome"))
+        vm.retry()
+        advanceUntilIdle()
+
+        assertNull(vm.loadError.value)
+        assertFalse(vm.isLoading.value)
+        assertEquals(listOf("t1"), vm.trips.value.map { it.id })
     }
 }

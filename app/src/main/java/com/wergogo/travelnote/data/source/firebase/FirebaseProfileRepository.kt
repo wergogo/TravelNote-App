@@ -22,9 +22,6 @@ import kotlinx.coroutines.withContext
 // The security rules look up the trip of every document a batch writes, and one batch may look up
 // at most 20 documents, so profile changes are committed for at most this many trips at a time.
 private const val MAX_TRIPS_PER_BATCH = 10
-private const val MAX_WRITES_PER_BATCH = 500
-
-private val ENTRY_KINDS = listOf("events", "expenses", "notes")
 
 class FirebaseProfileRepository(
     private val auth: FirebaseAuth,

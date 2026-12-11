@@ -6,6 +6,7 @@ import com.wergogo.travelnote.MainDispatcherRule
 import com.wergogo.travelnote.repository.FakeTripRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -115,5 +116,36 @@ class JoinTripViewModelTest {
         gate.complete(Unit)
         job.join()
         assertFalse(vm.isLoading)
+    }
+
+    // ---- submitting ----
+
+    @Test
+    fun `submitting joins once even when tapped twice, then gives the trip's id`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        trips.gate = gate
+        vm.onCodeChange("ABC123")
+
+        vm.submit()
+        vm.submit()
+        runCurrent()
+        assertNull(vm.joinedTripId)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, trips.joinCalls)
+        assertEquals("trip-1", vm.joinedTripId)
+    }
+
+    @Test
+    fun `a failed submit stays on the form with the error`() = runTest {
+        trips.joinResult = Result.failure(Exception("offline"))
+        vm.onCodeChange("ABC123")
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertNull(vm.joinedTripId)
+        assertEquals("offline", vm.errorMessage)
     }
 }

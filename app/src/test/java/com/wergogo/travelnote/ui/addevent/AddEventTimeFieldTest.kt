@@ -81,11 +81,10 @@ class AddEventTimeFieldTest {
     }
 
     @Test
-    fun `any other time comes from the field's dial, with no Other chip`() {
+    fun `Other opens the dial too, and is ticked for a time no chip offers`() {
         showForm(EventType.ACTIVITY, time = "16:20")
 
-        compose.onNodeWithText("Other…").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Time, 16:20").performClick()
+        compose.onNodeWithText("Other…").assertIsSelected().performScrollTo().performClick()
         compose.onNodeWithText("OK").performClick()
 
         assertEquals("16:20", pickedTime)

@@ -44,6 +44,7 @@ import com.wergogo.travelnote.ui.components.eventTypeOptions
 import com.wergogo.travelnote.ui.components.rememberDiscardGuard
 import com.wergogo.travelnote.ui.components.rememberErrorScroll
 import com.wergogo.travelnote.ui.components.supportingError
+import com.wergogo.travelnote.ui.components.totalTextWidth
 import com.wergogo.travelnote.ui.components.widestTextWidth
 import com.wergogo.travelnote.ui.places.PlacePickerDialog
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
@@ -319,7 +320,8 @@ internal fun AddEventContent(
                     time = time,
                     nowChoice = nowChoice,
                     use24Hour = use24Hour,
-                    onPick = onTimeChange
+                    onPick = onTimeChange,
+                    onOther = { picking = TimePick.Time }
                 )
                 OutlinedTextField(
                     value = title,
@@ -419,29 +421,46 @@ private fun TimeField(
 }
 
 /**
- * One-tap times for an activity; the chip matching the time is ticked. Any other time comes from
- * the Time field's dial, so four chips fit one line from about 340dp. The row still wraps at
- * large font sizes rather than hide a chip.
+ * One-tap times for an activity, then Other…, which opens the same dial as the Time field, so
+ * nobody takes the chips for the only choices. The chip matching the time is ticked; Other… is
+ * ticked for a time no chip offers. All five share one line where they fit; otherwise they break
+ * three and two, so no chip sits alone on a line, and they wrap further at large font sizes.
  */
 @Composable
 private fun TimeChips(
     time: String,
     nowChoice: String,
     use24Hour: Boolean,
-    onPick: (String) -> Unit
+    onPick: (String) -> Unit,
+    onOther: () -> Unit
 ) {
     val choices = listOf(nowChoice) + PRESET_TIMES
     val chosen = choices.indexOf(normalizeTime(time))   // the first match, so Now wins a tie
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        choices.forEachIndexed { index, choice ->
-            FilterChip(
-                selected = index == chosen,
-                onClick = { onPick(choice) },
-                label = { Text(if (index == 0) "Now" else chipLabel(choice, use24Hour)) }
-            )
+    val labels = listOf("Now") + PRESET_TIMES.map { chipLabel(it, use24Hour) } + OTHER_TIME
+    val oneLine = totalTextWidth(labels, MaterialTheme.typography.labelLarge) +
+        CHIP_CHROME * labels.size + CHIP_SPACING * (labels.size - 1)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(CHIP_SPACING),
+            maxItemsInEachRow = if (oneLine <= maxWidth) labels.size else 3
+        ) {
+            choices.forEachIndexed { index, choice ->
+                FilterChip(
+                    selected = index == chosen,
+                    onClick = { onPick(choice) },
+                    label = { Text(labels[index]) }
+                )
+            }
+            FilterChip(selected = chosen == -1, onClick = onOther, label = { Text(OTHER_TIME) })
         }
     }
 }
+
+private const val OTHER_TIME = "Other…"
+// A filter chip's room around its label (8dp of padding and 8dp of spacing a side), and the gap
+// between chips: to tell whether the five chips fit one line.
+private val CHIP_CHROME = 32.dp
+private val CHIP_SPACING = 8.dp
 
 /** "9 AM" for a whole hour on a 12-hour phone, so the chips fit one line; else as shown elsewhere. */
 private fun chipLabel(time: String, use24Hour: Boolean): String {
@@ -558,7 +577,7 @@ private fun AddEventActivityPreview() {
     }
 }
 
-/** A small phone: the four time chips fit one line. */
+/** A small phone: the five time chips break three and two, with no chip alone on a line. */
 @Preview(showBackground = true, widthDp = 360, heightDp = 640)
 @Composable
 private fun AddEventActivitySmallPhonePreview() {

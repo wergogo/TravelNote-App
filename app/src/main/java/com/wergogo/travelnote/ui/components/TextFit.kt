@@ -30,6 +30,19 @@ fun widestTextWidth(samples: List<String>, style: TextStyle): Dp {
     }
 }
 
+/** How wide all of [samples] are together, each on one line in [style], at the phone's font size. */
+@Composable
+fun totalTextWidth(samples: List<String>, style: TextStyle): Dp {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(samples, style, density) {
+        val total = samples.sumOf { sample ->
+            measurer.measure(sample, style, softWrap = false, maxLines = 1).size.width
+        }
+        with(density) { total.toDp() }
+    }
+}
+
 /**
  * Two fields side by side when each gets at least [fieldWidth], else one above the other, so a
  * small phone or a large font never squeezes their text. Callers size [fieldWidth] from what the

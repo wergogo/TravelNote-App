@@ -1,7 +1,8 @@
 # Status
 
-Version 1.0 was built as a university mobile-development course project. It is
-now being developed further as a personal project.
+Version 1.0 was the final project for a university mobile-development course: an original app and
+idea, approved by the instructors and built solo. It is now being developed further as a personal
+project.
 
 Version 1.0.3 adds:
 - a trip page with an agenda of the days, today highlighted, and a trip map;
@@ -37,3 +38,8 @@ Version 1.0.2 adds:
   - amounts like "12,50" or "1,500" parse the same in any locale;
   - location works on Android 12+;
   - profile changes reach older entries.
+
+Version 1.0.1 adds:
+- a choice of animal-themed profile avatars in place of the color blocks (icons by Freepik);
+- each member's total trip spending, on the Members page;
+- any member as the payer when adding an activity or expense.

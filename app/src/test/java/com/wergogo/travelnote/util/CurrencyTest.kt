@@ -25,7 +25,8 @@ class CurrencyTest {
     fun `a money field starts with the currency, as amounts print`() {
         assertEquals("$", currencyPrefix("USD"))
         assertEquals("€", currencyPrefix(" eur "))
-        assertEquals("C$", currencyPrefix("CAD"))
+        assertEquals("$", currencyPrefix("CAD"))
+        assertEquals("$", currencyPrefix("C$"))
         assertEquals("CHF ", currencyPrefix("CHF"))
         assertEquals("$", currencyPrefix("$"))
         assertEquals("Yen ", currencyPrefix("Yen"))

@@ -48,10 +48,8 @@ fun amountInputText(value: Double): String =
  */
 fun formatMoney(currency: String, amount: Double): String {
     val option = currencyOption(currency)
-    // "$" alone: a listed symbol that isn't also a code (so not "CHF").
-    val bareSymbol = if (option == null) {
-        CURRENCIES.firstOrNull { it.symbol != it.code && it.symbol == currency.trim() }?.symbol
-    } else null
+    // "$" alone: a listed symbol that isn't also a code (so not "CHF"), or a typed "C$".
+    val bareSymbol = if (option == null) bareSymbol(currency) else null
     val digits = groupedDigits(abs(amount), option?.let { minorDigits(it.code) } ?: 2)
     val sign = if (amount < 0 && digits.any { it in '1'..'9' }) "-" else ""
     return when {

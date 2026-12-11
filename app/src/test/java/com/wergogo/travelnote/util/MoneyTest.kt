@@ -67,7 +67,17 @@ class MoneyTest {
     fun `listed currencies show their symbol with grouped digits`() {
         assertEquals("$1,200.00", formatMoney("USD", 1200.0))
         assertEquals("€38.50", formatMoney("EUR", 38.5))
-        assertEquals("C$1,234,567.89", formatMoney("CAD", 1234567.89))
+        assertEquals("$1,234,567.89", formatMoney("CAD", 1234567.89))
+    }
+
+    @Test
+    fun `every dollar reads as a plain $, also one typed with its letters before 1_0_3`() {
+        for (code in listOf("USD", "CAD", "AUD", "HKD", "TWD", "SGD")) {
+            assertEquals(code, "$12.50", formatMoney(code, 12.5))
+        }
+        assertEquals("$12.50", formatMoney("C$", 12.5))
+        assertEquals("$12.50", formatMoney(" us$ ", 12.5))
+        assertEquals("MX$12.50", formatMoney("MXN", 12.5))
     }
 
     @Test

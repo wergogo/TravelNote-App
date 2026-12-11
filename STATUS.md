@@ -9,9 +9,17 @@ Version 1.0.3 adds:
 - trains, buses, ferries and car trips alongside flights;
 - places for activities and expenses: search, the phone's location, or a pin on the map;
 - a clock-dial time picker, with quick times for activities and an automatic next-day arrival;
-- times in the phone's 12- or 24-hour style, and amounts with currency symbols;
+- times in the phone's 12- or 24-hour style, and amounts with currency symbols (a plain $ for
+  every dollar), with new trips in Canadian dollars;
 - Material 3 1.5 with expressive motion, and a screenshot of every preview;
 - a release APK with 64-bit ARM native code only (about 24 MB, map engine included);
+- an accessibility pass: text contrast to WCAG AA, layouts that hold at the largest font size,
+  and screen-reader labels that read each plan as one item;
+- editable notes, a progress bar while a trip or day loads, and form problems shown at their field;
+- forms with Save above the keyboard, a prompt before discarding changes, and one range picker for
+  a trip's dates;
+- a Home screen with New trip first, and cards that show where today falls in each trip;
+- maps drawn with OpenGL ES, so they open on emulators and phones without a Vulkan driver;
 - bug fixes:
   - forms save once per tap, and keep saving when the phone turns;
   - Home offers Retry when trips can't load, instead of spinning forever;

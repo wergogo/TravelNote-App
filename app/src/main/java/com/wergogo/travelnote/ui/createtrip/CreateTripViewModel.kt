@@ -32,7 +32,7 @@ class CreateTripViewModel(
     var startDate by mutableStateOf("")   // "yyyy-MM-dd"
     var endDate by mutableStateOf("")
     var totalBudget by mutableStateOf("")  // String so user can type freely
-    var currency by mutableStateOf("USD")
+    var currency by mutableStateOf("CAD")   // most trips are planned from Canada
     var visibility by mutableStateOf(TripVisibility.OPEN)
     var coverId by mutableStateOf("cover_mountains")
     var isLoading by mutableStateOf(false)

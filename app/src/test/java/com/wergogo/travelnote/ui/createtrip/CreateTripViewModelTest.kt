@@ -46,6 +46,12 @@ class CreateTripViewModelTest {
     }
 
     @Test
+    fun `a new trip starts in Canadian dollars`() = runTest {
+        assertEquals("CAD", vm.currency)
+        assertFalse(vm.hasChanges)
+    }
+
+    @Test
     fun `blank name shows validation error and does not call repository`() = runTest {
         fillValidForm()
         vm.name = "   "

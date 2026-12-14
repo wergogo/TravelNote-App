@@ -7,7 +7,7 @@ interface PlaceSearch {
     /** False when no service is set up (no API key). The place picker then offers GPS and the map only. */
     val isAvailable: Boolean
 
-    /** Places near a position, nearest first, including the street address there. */
+    /** Places near a position, nearest first. The street address there comes from [addressAt]. */
     suspend fun nearby(lat: Double, lng: Double): Result<List<Place>>
 
     /** Places and addresses matching [text], ranked near [lat]/[lng] when given. */

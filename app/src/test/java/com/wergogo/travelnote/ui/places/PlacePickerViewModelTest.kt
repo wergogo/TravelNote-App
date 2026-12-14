@@ -65,6 +65,37 @@ class PlacePickerViewModelTest {
     }
 
     @Test
+    fun `one letter doesn't search yet, the second does`() = runTest {
+        search.searchResult = Result.success(listOf(cafe))
+        val vm = PlacePickerViewModel(search)
+
+        vm.onQueryChange("k")
+        advanceUntilIdle()
+        assertTrue(search.searches.isEmpty())
+        assertEquals(emptyList<Place>(), vm.results)
+
+        vm.onQueryChange("ky")
+        advanceUntilIdle()
+        assertEquals(listOf("ky"), search.searches)
+    }
+
+    @Test
+    fun `text already searched in this picker is answered without a new request`() = runTest {
+        search.searchResult = Result.success(listOf(cafe))
+        val vm = PlacePickerViewModel(search)
+
+        vm.onQueryChange("kyo")
+        advanceUntilIdle()
+        vm.onQueryChange("kyot")
+        advanceUntilIdle()
+        vm.onQueryChange("kyo")
+        advanceUntilIdle()
+
+        assertEquals(listOf("kyo", "kyot"), search.searches)
+        assertEquals(listOf(cafe), vm.results)
+    }
+
+    @Test
     fun `clearing the text clears the results without searching`() = runTest {
         search.searchResult = Result.success(listOf(cafe))
         val vm = PlacePickerViewModel(search)

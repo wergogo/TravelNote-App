@@ -23,11 +23,7 @@ class GeoapifyPlaceSearch(
     override val isAvailable: Boolean = apiKey.isNotBlank()
 
     override suspend fun nearby(lat: Double, lng: Double): Result<List<Place>> = guarded {
-        val address = attempt { GeoapifyApi.parseFeatures(get(GeoapifyApi.reverseUrl(lat, lng, apiKey))).firstOrNull() }
-        val places = attempt { GeoapifyApi.parseFeatures(get(GeoapifyApi.placesUrl(lat, lng, apiKey))) }
-        if (address.isFailure && places.isFailure) throw address.exceptionOrNull()!!
-        (listOfNotNull(address.getOrNull()) + places.getOrDefault(emptyList()))
-            .distinctBy { it.name to it.address }
+        GeoapifyApi.parseFeatures(get(GeoapifyApi.placesUrl(lat, lng, apiKey)))
             .sortedBy { it.distanceMeters ?: Double.MAX_VALUE }
     }
 

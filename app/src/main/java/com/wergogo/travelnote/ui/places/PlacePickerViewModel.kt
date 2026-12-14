@@ -10,10 +10,31 @@ import com.wergogo.travelnote.data.places.PlaceSearch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.Locale
 
-/** State for the place picker: places near the phone, search results, and the phone's position. */
-class PlacePickerViewModel(private val search: PlaceSearch) : ViewModel() {
+/**
+ * State for the place picker: places near the phone, search results, and the phone's position.
+ * [dateKey] is the day the place is for: only on today's page does the picker find the phone's
+ * position as it opens, since that's when the places around it matter. Any other day waits for
+ * Near me, so planning ahead spends no location or requests.
+ */
+class PlacePickerViewModel(
+    private val search: PlaceSearch,
+    dateKey: String? = null,
+    today: () -> LocalDate = { LocalDate.now() }
+) : ViewModel() {
+
+    /** True on today's page: find the position, and the places around it, as the picker opens. */
+    val locatesOnOpen: Boolean = dateKey != null && dateKey == today().toString()
+
+    /** Whether My position and Near you show: from the start on today's page, else after Near me. */
+    var nearbyShown by mutableStateOf(locatesOnOpen)
+        private set
+
+    fun showNearby() {
+        nearbyShown = true
+    }
 
     var query by mutableStateOf("")
         private set

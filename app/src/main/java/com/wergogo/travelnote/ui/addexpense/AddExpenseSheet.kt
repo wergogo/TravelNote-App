@@ -53,6 +53,7 @@ fun AddExpenseSheet(
     var choosingPlace by rememberSaveable { mutableStateOf(false) }
     if (choosingPlace) {
         PlacePickerDialog(
+            dateKey = dateKey,
             onPick = { vm.usePlace(it); choosingPlace = false },
             onDismiss = { choosingPlace = false }
         )

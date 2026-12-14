@@ -1,5 +1,7 @@
 package com.wergogo.travelnote.ui.places
 
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,13 +23,15 @@ class PlacePickerContentTest {
 
     private var typed: String? = null
     private var pickedPosition = false
+    private var askedNearMe = false
 
     private fun showPicker(
         query: String = "",
         canSearch: Boolean = true,
         position: Place? = null,
         finding: Boolean = false,
-        typedNames: Boolean = false
+        typedNames: Boolean = false,
+        nearbyShown: Boolean = true
     ) {
         compose.setContent {
             TravelnoteTheme {
@@ -35,14 +39,16 @@ class PlacePickerContentTest {
                     query = query,
                     onQueryChange = {},
                     canSearch = canSearch,
-                    places = emptyList(),
-                    showingNearby = query.isBlank(),
+                    results = emptyList(),
+                    nearby = emptyList(),
+                    nearbyShown = nearbyShown,
                     isLoading = false,
                     message = null,
                     positionPlace = position,
                     onPick = {},
                     findingPositionAddress = finding,
                     onPickPosition = { pickedPosition = true },
+                    onNearMe = { askedNearMe = true },
                     onUseTyped = if (typedNames) ({ typed = it }) else null,
                     onDismiss = {}
                 )
@@ -66,6 +72,32 @@ class PlacePickerContentTest {
 
         compose.onNodeWithText("Finding the address…").assertExists()
         compose.onNodeWithText("48.8462, 2.3464").assertDoesNotExist()
+    }
+
+    @Test
+    fun `on another day, Near me stands in for the places around the phone`() {
+        showPicker(nearbyShown = false)
+
+        compose.onNodeWithText("Near you").assertDoesNotExist()
+        compose.onNodeWithText("My position").assertDoesNotExist()
+        compose.onNodeWithText("Near me").performClick()
+
+        assertTrue(askedNearMe)
+    }
+
+    @Test
+    fun `on another day, the search box is ready to type in`() {
+        showPicker(nearbyShown = false)
+
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+    }
+
+    @Test
+    fun `on today's page, the places near you show without asking`() {
+        showPicker(position = Place("5 Rue Soufflot", "75005 Paris", 48.8462, 2.3464), nearbyShown = true)
+
+        compose.onNodeWithText("Near you").assertExists()
+        compose.onNodeWithText("Near me").assertDoesNotExist()
     }
 
     @Test

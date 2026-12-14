@@ -48,6 +48,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.LinkAnnotation
@@ -72,15 +74,23 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Choosing a place: places near the phone and the street address, a search, and the phone's own
- * position. Asks for location permission when opened; search still works without it. With
- * [onUseTyped] (plans), what was typed can also be used as a name without a pin.
+ * Choosing a place for the day [dateKey]: a search, the phone's own position and the places near
+ * it. On today's page it finds the position as it opens, asking for location permission first;
+ * on other days the search box comes first, and Near me finds the position. Search works without
+ * location. With [onUseTyped] (plans), what was typed can also be used as a name without a pin.
  */
 @Composable
-fun PlacePickerDialog(onPick: (Place) -> Unit, onDismiss: () -> Unit, onUseTyped: ((String) -> Unit)? = null) {
+fun PlacePickerDialog(
+    dateKey: String,
+    onPick: (Place) -> Unit,
+    onDismiss: () -> Unit,
+    onUseTyped: ((String) -> Unit)? = null
+) {
     val context = LocalContext.current
     val app = context.applicationContext as TravelNoteApplication
-    val vm: PlacePickerViewModel = viewModel(key = "place-picker") { PlacePickerViewModel(app.container.placeSearch) }
+    val vm: PlacePickerViewModel = viewModel(key = "place-picker/$dateKey") {
+        PlacePickerViewModel(app.container.placeSearch, dateKey = dateKey)
+    }
     val scope = rememberCoroutineScope()
 
     // Android 12+ ignores a request for precise location alone, so ask for approximate and precise
@@ -94,11 +104,14 @@ fun PlacePickerDialog(onPick: (Place) -> Unit, onDismiss: () -> Unit, onUseTyped
             vm.onPositionUnavailable("Location is off for TravelNote, so places near you can't be shown.")
         }
     }
-    LaunchedEffect(Unit) {
+    val findPosition: () -> Unit = {
         val granted = LOCATION_PERMISSIONS.any {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
         }
-        if (granted) locate(context, vm) else permissionLauncher.launch(LOCATION_PERMISSIONS)
+        if (granted) scope.launch { locate(context, vm) } else permissionLauncher.launch(LOCATION_PERMISSIONS)
+    }
+    LaunchedEffect(Unit) {
+        if (vm.locatesOnOpen) findPosition()
     }
 
     var onMap by rememberSaveable { mutableStateOf(false) }
@@ -116,8 +129,9 @@ fun PlacePickerDialog(onPick: (Place) -> Unit, onDismiss: () -> Unit, onUseTyped
             query = vm.query,
             onQueryChange = vm::onQueryChange,
             canSearch = vm.canSearch,
-            places = if (vm.query.isBlank()) vm.nearby else vm.results,
-            showingNearby = vm.query.isBlank(),
+            results = vm.results,
+            nearby = vm.nearby,
+            nearbyShown = vm.nearbyShown,
             isLoading = vm.isLoading,
             message = vm.message,
             positionPlace = vm.positionPlace(),
@@ -129,6 +143,7 @@ fun PlacePickerDialog(onPick: (Place) -> Unit, onDismiss: () -> Unit, onUseTyped
                     scope.launch { vm.pickPosition()?.let(onPick); pickingPosition = false }
                 }
             },
+            onNearMe = { vm.showNearby(); findPosition() },
             onPick = onPick,
             onUseTyped = onUseTyped,
             onPickOnMap = { onMap = true },
@@ -149,18 +164,24 @@ internal fun PlacePickerContent(
     query: String,
     onQueryChange: (String) -> Unit,
     canSearch: Boolean,
-    places: List<Place>,
-    showingNearby: Boolean,
+    results: List<Place>,            // search results, while there's text
+    nearby: List<Place>,             // places around the phone, once Near you shows
+    nearbyShown: Boolean,            // My position and Near you: today's page, or after Near me
     isLoading: Boolean,
     message: String?,
     positionPlace: Place?,
     onPick: (Place) -> Unit,
     findingPositionAddress: Boolean = false,
     onPickPosition: () -> Unit = { positionPlace?.let(onPick) },
+    onNearMe: () -> Unit = {},
     onUseTyped: ((String) -> Unit)? = null,
     onPickOnMap: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
+    val typing = query.isNotBlank()
+    // Planning ahead, the search box comes first: the cursor waits in it as the picker opens.
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (!nearbyShown) searchFocus.requestFocus() }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -186,7 +207,7 @@ internal fun PlacePickerContent(
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                         placeholder = { Text(if (canSearch) "Search places or addresses" else "Name the place") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).focusRequester(searchFocus)
                     )
                 }
             }
@@ -202,7 +223,7 @@ internal fun PlacePickerContent(
                     Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
-            if (showingNearby && positionPlace != null) {
+            if (!typing && nearbyShown && positionPlace != null) {
                 item {
                     // The address once it's known; coordinates only without one.
                     val detail = if (findingPositionAddress) "Finding the address…"
@@ -210,24 +231,29 @@ internal fun PlacePickerContent(
                     PlaceRow(Icons.Default.MyLocation, "My position", detail, onClick = onPickPosition)
                 }
             }
-            if (showingNearby) {
+            if (!typing && !nearbyShown) {
+                item { PlaceRow(Icons.Default.MyLocation, "Near me", "Find your position and places around it", onClick = onNearMe) }
+            }
+            if (!typing) {
                 item { PlaceRow(Icons.Default.Map, "Pick on the map", "Move the map under the pin", onClick = onPickOnMap) }
             }
-            if (canSearch) {
+            if (canSearch && (typing || nearbyShown)) {
                 item {
                     Text(
-                        if (showingNearby) "Near you" else "Results",
+                        if (typing) "Results" else "Near you",
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                 }
-                if (isLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
-                items(places) { place ->
+                if (!typing && isLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
+                items(if (typing) results else nearby) { place ->
                     val detail = listOf(place.kind, distanceLabel(place.distanceMeters), place.address)
                         .filter { it.isNotBlank() }
                         .joinToString(" · ")
                     PlaceRow(Icons.Default.Place, place.name, detail) { onPick(place) }
                 }
+            }
+            if (canSearch) {
                 item { Attribution(Modifier.padding(top = 16.dp)) }
             }
         }
@@ -326,12 +352,12 @@ private fun PlacePickerPreview() {
             query = "",
             onQueryChange = {},
             canSearch = true,
-            places = listOf(
-                Place("5 Rue Soufflot", "75005 Paris, France", 48.8462, 2.3464, kind = "Address", distanceMeters = 15.0),
+            results = emptyList(),
+            nearby = listOf(
                 Place("Le Comptoir du Panthéon", "5 Rue Soufflot, Paris", 48.8463, 2.3447, kind = "Restaurant", distanceMeters = 40.0),
                 Place("Panthéon", "Place du Panthéon, Paris", 48.8462, 2.3460, kind = "Sights", distanceMeters = 120.0)
             ),
-            showingNearby = true,
+            nearbyShown = true,
             isLoading = false,
             message = null,
             positionPlace = Place("5 Rue Soufflot", "75005 Paris, France", 48.8462, 2.3464),

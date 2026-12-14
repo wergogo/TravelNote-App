@@ -16,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
+import java.time.LocalDate
 import java.util.Locale
 
 class PlacePickerViewModelTest {
@@ -24,6 +25,27 @@ class PlacePickerViewModelTest {
 
     private val search = FakePlaceSearch()
     private val cafe = Place(name = "Café", address = "Paris", lat = 1.0, lng = 2.0)
+
+    private val today = LocalDate.of(2026, 8, 4)
+
+    @Test
+    fun `on today's page the picker finds the position as it opens`() = runTest {
+        val vm = PlacePickerViewModel(search, dateKey = "2026-08-04", today = { today })
+
+        assertTrue(vm.locatesOnOpen)
+        assertTrue(vm.nearbyShown)
+    }
+
+    @Test
+    fun `on any other day it waits for Near me`() = runTest {
+        val vm = PlacePickerViewModel(search, dateKey = "2026-08-06", today = { today })
+
+        assertFalse(vm.locatesOnOpen)
+        assertFalse(vm.nearbyShown)
+
+        vm.showNearby()
+        assertTrue(vm.nearbyShown)
+    }
 
     @Test
     fun `a position loads the places near it`() = runTest {

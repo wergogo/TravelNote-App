@@ -30,6 +30,12 @@ import com.wergogo.travelnote.ui.components.TravelNoteBottomNav
 import com.wergogo.travelnote.ui.theme.TravelnoteTheme
 import com.wergogo.travelnote.util.DefaultImages
 import kotlinx.coroutines.launch
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 
 @Composable
 fun ProfileScreen(
@@ -186,6 +192,17 @@ internal fun ProfileContent(
             Spacer(modifier = Modifier.weight(1f))
             Text(
                 text = versionLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            // Freepik's free licence asks for a credit where its icons are used.
+            Text(
+                buildAnnotatedString {
+                    append("Avatar icons by ")
+                    withLink(LinkAnnotation.Url("https://www.freepik.com/", TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline)))) {
+                        append("Freepik")
+                    }
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

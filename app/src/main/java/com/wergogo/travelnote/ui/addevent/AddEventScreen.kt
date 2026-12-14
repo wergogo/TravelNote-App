@@ -299,10 +299,13 @@ internal fun AddEventContent(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                // "Optional" goes under the field: in the label, it wrapped inside the empty field
+                // at the largest font.
                 OutlinedTextField(
                     value = booking,
                     onValueChange = onBookingChange,
-                    label = { Text("Booking code or seat (optional)") },
+                    label = { Text("Booking code or seat") },
+                    supportingText = { Text("Optional") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

@@ -1,6 +1,5 @@
 package com.wergogo.travelnote.ui.map
 
-import android.graphics.Color as AndroidColor
 import android.graphics.RectF
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -19,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.toColorInt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -174,7 +174,7 @@ private fun showPins(style: Style, pins: List<MapPin>, picked: MapPin?) {
     )
     style.addSource(GeoJsonSource(PICKED_SOURCE, top))
 
-    val teal = Expression.color(AndroidColor.parseColor(PIN_COLOR))
+    val teal = Expression.color(PIN_COLOR.toColorInt())
     val isGroup = Expression.has("point_count")
     val label = groupLabel()
     val wide = Expression.gt(Expression.length(label), Expression.literal(4))
@@ -210,7 +210,7 @@ private fun showPins(style: Style, pins: List<MapPin>, picked: MapPin?) {
     style.addLayer(
         CircleLayer("$PICKED_SOURCE-dot", PICKED_SOURCE).withProperties(
             PropertyFactory.circleRadius(16f),
-            PropertyFactory.circleColor(Expression.color(AndroidColor.parseColor(PICKED_PIN_COLOR))),
+            PropertyFactory.circleColor(Expression.color(PICKED_PIN_COLOR.toColorInt())),
             PropertyFactory.circleStrokeColor("#FFFFFF"),
             PropertyFactory.circleStrokeWidth(2f)
         )

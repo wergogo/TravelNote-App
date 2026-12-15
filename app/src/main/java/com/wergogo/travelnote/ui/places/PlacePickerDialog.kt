@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EditLocationAlt
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Place
@@ -74,13 +75,15 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Choosing a place for the day [dateKey]: a search, the phone's own position and the places near
- * it. On today's page it finds the position as it opens, asking for location permission first;
- * on other days the search box comes first, and Near me finds the position. Search works without
+ * Choosing a place for the day [dateKey] of trip [tripId]: a search, the places already saved on
+ * the trip, the phone's own position and the places near it. On today's page it finds the
+ * position as it opens, asking for location permission first; on other days the search box comes
+ * first, and Near me finds the position. Search leans toward the day's places, and works without
  * location. With [onUseTyped] (plans), what was typed can also be used as a name without a pin.
  */
 @Composable
 fun PlacePickerDialog(
+    tripId: String,
     dateKey: String,
     onPick: (Place) -> Unit,
     onDismiss: () -> Unit,
@@ -88,8 +91,12 @@ fun PlacePickerDialog(
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as TravelNoteApplication
-    val vm: PlacePickerViewModel = viewModel(key = "place-picker/$dateKey") {
-        PlacePickerViewModel(app.container.placeSearch, dateKey = dateKey)
+    val vm: PlacePickerViewModel = viewModel(key = "place-picker/$tripId/$dateKey") {
+        PlacePickerViewModel(
+            app.container.placeSearch,
+            dateKey = dateKey,
+            loadTrip = { loadTripPlaces(app.container.tripRepository, app.container.dayRepository, tripId) }
+        )
     }
     val scope = rememberCoroutineScope()
 
@@ -132,6 +139,8 @@ fun PlacePickerDialog(
             results = vm.results,
             nearby = vm.nearby,
             nearbyShown = vm.nearbyShown,
+            tripPlaces = vm.tripPlaces,
+            searchNear = vm.searchNear,
             isLoading = vm.isLoading,
             message = vm.message,
             positionPlace = vm.positionPlace(),
@@ -167,6 +176,8 @@ internal fun PlacePickerContent(
     results: List<Place>,            // search results, while there's text
     nearby: List<Place>,             // places around the phone, once Near you shows
     nearbyShown: Boolean,            // My position and Near you: today's page, or after Near me
+    tripPlaces: List<Place> = emptyList(),   // places already saved on the trip, before typing
+    searchNear: String? = null,      // where search looks first: "Kiyomizu Dera", "you"
     isLoading: Boolean,
     message: String?,
     positionPlace: Place?,
@@ -211,6 +222,16 @@ internal fun PlacePickerContent(
                     )
                 }
             }
+            if (canSearch && searchNear != null) {
+                item {
+                    Text(
+                        "Searching near $searchNear",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                    )
+                }
+            }
             if (onUseTyped != null && query.isNotBlank()) {
                 item {
                     PlaceRow(Icons.Default.EditLocationAlt, "Use “${query.trim()}”", "Without a pin on the map") {
@@ -236,6 +257,14 @@ internal fun PlacePickerContent(
             }
             if (!typing) {
                 item { PlaceRow(Icons.Default.Map, "Pick on the map", "Move the map under the pin", onClick = onPickOnMap) }
+            }
+            if (!typing && tripPlaces.isNotEmpty()) {
+                item {
+                    Text("On this trip", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                }
+                items(tripPlaces) { place ->
+                    PlaceRow(Icons.Default.History, place.name, place.address) { onPick(place) }
+                }
             }
             if (canSearch && (typing || nearbyShown)) {
                 item {

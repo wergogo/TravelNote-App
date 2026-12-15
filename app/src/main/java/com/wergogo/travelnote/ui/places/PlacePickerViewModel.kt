@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wergogo.travelnote.data.model.Place
 import com.wergogo.travelnote.data.places.PlaceSearch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -14,15 +15,23 @@ import java.time.LocalDate
 import java.util.Locale
 
 /**
- * State for the place picker: places near the phone, search results, and the phone's position.
- * [dateKey] is the day the place is for: only on today's page does the picker find the phone's
- * position as it opens, since that's when the places around it matter. Any other day waits for
+ * State for the place picker: places near the phone, search results, the phone's position, and
+ * the places already saved on the trip.
+ *
+ * [dateKey] is the day the place is for. Only on today's page does the picker find the phone's
+ * position as it opens, since that's when the places around it matter; any other day waits for
  * Near me, so planning ahead spends no location or requests.
+ *
+ * Search leans toward the newest place saved on that day; with none, toward the closest day that
+ * has places, then toward the trip's destination (looked up once, kept in [destinationPoints]),
+ * then toward the phone. On today's page, once the phone's position is known, it leans there.
  */
 class PlacePickerViewModel(
     private val search: PlaceSearch,
-    dateKey: String? = null,
-    today: () -> LocalDate = { LocalDate.now() }
+    private val dateKey: String? = null,
+    today: () -> LocalDate = { LocalDate.now() },
+    loadTrip: suspend () -> TripPlaces = { TripPlaces() },
+    private val destinationPoints: MutableMap<String, Pair<Double, Double>> = DestinationPoints
 ) : ViewModel() {
 
     /** True on today's page: find the position, and the places around it, as the picker opens. */
@@ -54,7 +63,18 @@ class PlacePickerViewModel(
     var findingPositionAddress by mutableStateOf(false)
         private set
 
+    /** Places already saved on this trip, newest first: shown before typing, picked without a search. */
+    var tripPlaces by mutableStateOf<List<Place>>(emptyList())
+        private set
+
+    /** Where search looks first, as said under the box: a place's name, the destination, or "you". */
+    var searchNear by mutableStateOf<String?>(null)
+        private set
+
     private var position: Pair<Double, Double>? = null
+    private var dayPlace: Place? = null
+    private var destination = ""
+    private var destinationTried = false
     private var searchJob: Job? = null
     // What this picker already searched for, so going back to earlier text costs no request.
     private val searched = mutableMapOf<String, List<Place>>()
@@ -62,8 +82,25 @@ class PlacePickerViewModel(
     /** False without a place service (no API key): only "My position" is offered then. */
     val canSearch: Boolean get() = search.isAvailable
 
+    init {
+        viewModelScope.launch {
+            val trip = try {
+                loadTrip()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                TripPlaces()   // the picker still works without the trip's places
+            }
+            tripPlaces = recentPlaces(trip.places)
+            dayPlace = dayAnchor(trip.places, dateKey)?.place
+            destination = trip.destination.trim()
+            updateSearchNear()
+        }
+    }
+
     fun onPosition(lat: Double, lng: Double) {
         position = lat to lng
+        updateSearchNear()
         if (!canSearch) return
         viewModelScope.launch {
             isLoading = true
@@ -84,6 +121,36 @@ class PlacePickerViewModel(
         message = reason
     }
 
+    private fun updateSearchNear() {
+        searchNear = when {
+            locatesOnOpen && position != null -> "you"
+            dayPlace != null -> dayPlace?.name
+            destination.isNotEmpty() && canSearch -> destination
+            position != null -> "you"
+            else -> null
+        }
+    }
+
+    /** The point search leans toward, in the order [searchNear] names it. */
+    private suspend fun searchPoint(): Pair<Double, Double>? {
+        val here = position
+        val place = dayPlace
+        return when {
+            locatesOnOpen && here != null -> here
+            place != null -> place.lat to place.lng
+            destination.isNotEmpty() -> destinationPoint() ?: here
+            else -> here
+        }
+    }
+
+    private suspend fun destinationPoint(): Pair<Double, Double>? {
+        destinationPoints[destination]?.let { return it }
+        if (destinationTried) return null
+        destinationTried = true
+        val found = search.search(destination).getOrNull()?.firstOrNull() ?: return null
+        return (found.lat to found.lng).also { destinationPoints[destination] = it }
+    }
+
     /**
      * Searches once typing pauses, so each keystroke doesn't spend a request; from the second
      * letter, since two already name places in Japanese or Korean. Text searched before is answered
@@ -97,19 +164,16 @@ class PlacePickerViewModel(
             results = emptyList()
             return
         }
-        val near = position
-        val key = searchKey(words, near)
+        val key = words.lowercase(Locale.ROOT) + "|" + searchNear.orEmpty()
         searched[key]?.let { results = it; message = null; return }
         searchJob = viewModelScope.launch {
             delay(SEARCH_PAUSE_MS)
+            val near = searchPoint()
             search.search(words, near?.first, near?.second)
                 .onSuccess { searched[key] = it; results = it; message = null }
                 .onFailure { message = "Search failed. Check your connection." }
         }
     }
-
-    private fun searchKey(words: String, near: Pair<Double, Double>?): String =
-        words.lowercase(Locale.ROOT) + "|" + (near?.let { (lat, lng) -> coordinatesLabel(lat, lng) } ?: "")
 
     /** The phone's position, once known, so the map can open there. */
     val lastPosition: Pair<Double, Double>? get() = position

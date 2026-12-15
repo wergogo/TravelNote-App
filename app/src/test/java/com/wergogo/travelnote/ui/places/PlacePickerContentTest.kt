@@ -21,6 +21,7 @@ class PlacePickerContentTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private var picked: Place? = null
     private var typed: String? = null
     private var pickedPosition = false
     private var askedNearMe = false
@@ -31,7 +32,9 @@ class PlacePickerContentTest {
         position: Place? = null,
         finding: Boolean = false,
         typedNames: Boolean = false,
-        nearbyShown: Boolean = true
+        nearbyShown: Boolean = true,
+        tripPlaces: List<Place> = emptyList(),
+        searchNear: String? = null
     ) {
         compose.setContent {
             TravelnoteTheme {
@@ -42,10 +45,12 @@ class PlacePickerContentTest {
                     results = emptyList(),
                     nearby = emptyList(),
                     nearbyShown = nearbyShown,
+                    tripPlaces = tripPlaces,
+                    searchNear = searchNear,
                     isLoading = false,
                     message = null,
                     positionPlace = position,
-                    onPick = {},
+                    onPick = { picked = it },
                     findingPositionAddress = finding,
                     onPickPosition = { pickedPosition = true },
                     onNearMe = { askedNearMe = true },
@@ -98,6 +103,24 @@ class PlacePickerContentTest {
 
         compose.onNodeWithText("Near you").assertExists()
         compose.onNodeWithText("Near me").assertDoesNotExist()
+    }
+
+    @Test
+    fun `places from this trip show before typing, and pick without searching`() {
+        val hotel = Place("NALY.TENMA", "Ogimachi 2-chome, Osaka", 34.7020, 135.5120)
+        showPicker(nearbyShown = false, tripPlaces = listOf(hotel))
+
+        compose.onNodeWithText("On this trip").assertExists()
+        compose.onNodeWithText("NALY.TENMA").performClick()
+
+        assertEquals(hotel, picked)
+    }
+
+    @Test
+    fun `the line under the box says where search looks first`() {
+        showPicker(nearbyShown = false, searchNear = "Kiyomizu Dera")
+
+        compose.onNodeWithText("Searching near Kiyomizu Dera").assertExists()
     }
 
     @Test

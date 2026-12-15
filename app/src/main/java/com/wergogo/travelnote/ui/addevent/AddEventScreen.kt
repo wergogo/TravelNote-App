@@ -79,6 +79,7 @@ fun AddEventScreen(
     var choosingPlace by rememberSaveable { mutableStateOf(false) }
     if (choosingPlace) {
         PlacePickerDialog(
+            tripId = tripId,
             dateKey = dateKey,
             onPick = { vm.usePlace(it); choosingPlace = false },
             onDismiss = { choosingPlace = false },

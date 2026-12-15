@@ -11,10 +11,11 @@ Built with **Kotlin**, **Jetpack Compose (Material 3)** and **Firebase**.
 
 - **Accounts:** email/password sign-up and sign-in with a persistent session,
   change password, and an editable nickname and avatar.
-- **Trips:** name, destination, dates, budget, currency and cover art. Owners
-  can edit or delete a trip; members can leave.
+- **Trips:** name, destination, dates, budget, currency and one of eight cover
+  photos. Owners can edit or delete a trip; members can leave.
 - **Trip page:** an agenda of the days and their plans, with today highlighted
-  during the trip, the budget bar, and a map of the trip's places.
+  during the trip, the budget bar, and a map of the trip's places, where pins
+  that would overlap join one group.
 - **Invite by code:** every trip gets a join code. Owners can regenerate it or
   lock the trip to stop new members joining.
 - **Day-by-day itinerary:** a timeline of journeys by plane, train, bus, ferry
@@ -22,8 +23,10 @@ Built with **Kotlin**, **Jetpack Compose (Material 3)** and **Firebase**.
   time, place and cost, plus free-text notes. Times are picked on the clock
   dial and shown in the phone's 12- or 24-hour style. A Select mode deletes
   several entries at once.
-- **Places and maps:** search nearby places and addresses, use the phone's
-  location, or drop a pin on the map, for an activity or an expense.
+- **Places and maps:** for an activity or an expense, search places and
+  addresses near the day's other places, reuse a place already saved on the
+  trip, list the places around the phone, or search on the map and move the
+  pin to the exact spot.
 - **Expenses:** categorised expenses with an optional place and a "paid by"
   member, shown with currency symbols. The trip shows a live budget bar,
   per-day totals, and how much each member has paid.
@@ -60,7 +63,7 @@ app/src/main/java/com/wergogo/travelnote/
 │   └── source/firebase/        # Firestore/Auth implementations exposing Flows via callbackFlow
 ├── ui/
 │   ├── navigation/             # routes and NavHost
-│   ├── components/             # shared composables (TripCard, BudgetBar, pickers, …)
+│   ├── components/             # shared composables (TripCard, PlaceField, pickers, …)
 │   ├── map/                    # the MapLibre map, shared by the place picker and trip map
 │   ├── theme/                  # Material 3 colours and typography
 │   └── <feature>/              # one package per screen: Screen + ViewModel

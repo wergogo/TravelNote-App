@@ -16,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
+import java.time.LocalDate
 import java.util.Locale
 
 class PlacePickerViewModelTest {
@@ -24,6 +25,159 @@ class PlacePickerViewModelTest {
 
     private val search = FakePlaceSearch()
     private val cafe = Place(name = "Café", address = "Paris", lat = 1.0, lng = 2.0)
+
+    private val today = LocalDate.of(2026, 8, 4)
+    private val temple = Place("Kiyomizu Dera", "Higashiyama, Kyoto", 34.9949, 135.7850)
+    private val hotel = Place("NALY.TENMA", "Ogimachi 2-chome, Osaka", 34.7020, 135.5120)
+
+    private fun pickerFor(
+        day: String,
+        trip: TripPlaces,
+        points: MutableMap<String, Pair<Double, Double>> = mutableMapOf()
+    ) = PlacePickerViewModel(search, dateKey = day, today = { today }, loadTrip = { trip }, destinationPoints = points)
+
+    @Test
+    fun `a place chosen for the map keeps its name and address where the pin was moved`() = runTest {
+        val vm = PlacePickerViewModel(search)
+        vm.chooseOnMap(temple)
+
+        val spot = vm.useSpot(34.9953, 135.7853)   // about 50 m away: the gate, say
+
+        assertEquals(Place("Kiyomizu Dera", "Higashiyama, Kyoto", 34.9953, 135.7853), spot)
+        assertEquals(0, search.addressLookups)
+    }
+
+    @Test
+    fun `a spot far from the chosen place is named by the address there, like a dropped pin`() = runTest {
+        search.addressResult = Result.success(Place("Gojo-dori", "Kyoto", 0.0, 0.0))
+        val vm = PlacePickerViewModel(search)
+        vm.chooseOnMap(temple)
+
+        val spot = vm.useSpot(34.9949, 135.7600)   // about 2 km west
+
+        assertEquals(Place("Gojo-dori", "Kyoto", 34.9949, 135.7600), spot)
+        assertEquals(1, search.addressLookups)
+    }
+
+    @Test
+    fun `with nothing chosen, the spot is named by the address there`() = runTest {
+        search.addressResult = Result.success(Place("5 Rue Soufflot", "75005 Paris", 0.0, 0.0))
+        val vm = PlacePickerViewModel(search)
+        vm.chooseOnMap(temple)
+        vm.clearMapChoice()
+
+        assertEquals("5 Rue Soufflot", vm.useSpot(48.8462, 2.3464).name)
+    }
+
+    @Test
+    fun `the map opens at the chosen place, else the phone, else the day's place`() = runTest {
+        val vm = pickerFor("2026-08-04", TripPlaces(places = listOf(SavedPlace(temple, "2026-08-04", 2))))
+        advanceUntilIdle()
+        assertEquals(34.9949 to 135.7850, vm.mapStart)
+
+        vm.onPosition(35.0, 135.77)
+        advanceUntilIdle()
+        assertEquals(35.0 to 135.77, vm.mapStart)
+
+        vm.chooseOnMap(hotel)
+        assertEquals(34.7020 to 135.5120, vm.mapStart)
+    }
+
+    @Test
+    fun `places from this trip load as the picker opens`() = runTest {
+        val vm = pickerFor("2026-08-06", TripPlaces(places = listOf(SavedPlace(hotel, "2026-08-02", 1), SavedPlace(temple, "2026-08-04", 2))))
+        advanceUntilIdle()
+
+        assertEquals(listOf(temple, hotel), vm.tripPlaces)
+    }
+
+    @Test
+    fun `search leans toward the day's newest place, and says so`() = runTest {
+        val vm = pickerFor("2026-08-04", TripPlaces(places = listOf(SavedPlace(hotel, "2026-08-02", 1), SavedPlace(temple, "2026-08-04", 2))))
+        advanceUntilIdle()
+
+        vm.onQueryChange("fushimi")
+        advanceUntilIdle()
+
+        assertEquals("Kiyomizu Dera", vm.searchNear)
+        assertEquals(listOf(34.9949 to 135.7850), search.searchedNear)
+    }
+
+    @Test
+    fun `with no places on the trip, search leans toward the destination, looked up once`() = runTest {
+        search.searchResults["Cancún, Mexico"] = Result.success(listOf(Place("Cancún", "Quintana Roo, Mexico", 21.16, -86.85)))
+        val points = mutableMapOf<String, Pair<Double, Double>>()
+        val vm = pickerFor("2026-06-20", TripPlaces(destination = "Cancún, Mexico"), points)
+        advanceUntilIdle()
+
+        vm.onQueryChange("tulum")
+        advanceUntilIdle()
+        vm.onQueryChange("playa")
+        advanceUntilIdle()
+
+        assertEquals("Cancún, Mexico", vm.searchNear)
+        assertEquals(listOf("Cancún, Mexico", "tulum", "playa"), search.searches)
+        assertEquals(listOf(null, 21.16 to -86.85, 21.16 to -86.85), search.searchedNear)
+        assertEquals(21.16 to -86.85, points["Cancún, Mexico"])
+    }
+
+    @Test
+    fun `a destination looked up before costs no new request`() = runTest {
+        val points = mutableMapOf("Cancún, Mexico" to (21.16 to -86.85))
+        val vm = pickerFor("2026-06-20", TripPlaces(destination = "Cancún, Mexico"), points)
+        advanceUntilIdle()
+
+        vm.onQueryChange("tulum")
+        advanceUntilIdle()
+
+        assertEquals(listOf("tulum"), search.searches)
+        assertEquals(listOf(21.16 to -86.85), search.searchedNear)
+    }
+
+    @Test
+    fun `on today's page, search leans toward the phone once its position is known`() = runTest {
+        val vm = pickerFor("2026-08-04", TripPlaces(places = listOf(SavedPlace(temple, "2026-08-04", 2))))
+        advanceUntilIdle()
+        vm.onPosition(35.0, 135.77)
+        advanceUntilIdle()
+
+        vm.onQueryChange("coffee")
+        advanceUntilIdle()
+
+        assertEquals("you", vm.searchNear)
+        assertEquals(listOf(35.0 to 135.77), search.searchedNear)
+    }
+
+    @Test
+    fun `with nothing to go on, search leans nowhere in particular`() = runTest {
+        val vm = pickerFor("2026-08-06", TripPlaces())
+        advanceUntilIdle()
+
+        vm.onQueryChange("coffee")
+        advanceUntilIdle()
+
+        assertNull(vm.searchNear)
+        assertEquals(listOf<Pair<Double, Double>?>(null), search.searchedNear)
+    }
+
+    @Test
+    fun `on today's page the picker finds the position as it opens`() = runTest {
+        val vm = PlacePickerViewModel(search, dateKey = "2026-08-04", today = { today })
+
+        assertTrue(vm.locatesOnOpen)
+        assertTrue(vm.nearbyShown)
+    }
+
+    @Test
+    fun `on any other day it waits for Near me`() = runTest {
+        val vm = PlacePickerViewModel(search, dateKey = "2026-08-06", today = { today })
+
+        assertFalse(vm.locatesOnOpen)
+        assertFalse(vm.nearbyShown)
+
+        vm.showNearby()
+        assertTrue(vm.nearbyShown)
+    }
 
     @Test
     fun `a position loads the places near it`() = runTest {
@@ -61,6 +215,37 @@ class PlacePickerViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("caf"), search.searches)
+        assertEquals(listOf(cafe), vm.results)
+    }
+
+    @Test
+    fun `one letter doesn't search yet, the second does`() = runTest {
+        search.searchResult = Result.success(listOf(cafe))
+        val vm = PlacePickerViewModel(search)
+
+        vm.onQueryChange("k")
+        advanceUntilIdle()
+        assertTrue(search.searches.isEmpty())
+        assertEquals(emptyList<Place>(), vm.results)
+
+        vm.onQueryChange("ky")
+        advanceUntilIdle()
+        assertEquals(listOf("ky"), search.searches)
+    }
+
+    @Test
+    fun `text already searched in this picker is answered without a new request`() = runTest {
+        search.searchResult = Result.success(listOf(cafe))
+        val vm = PlacePickerViewModel(search)
+
+        vm.onQueryChange("kyo")
+        advanceUntilIdle()
+        vm.onQueryChange("kyot")
+        advanceUntilIdle()
+        vm.onQueryChange("kyo")
+        advanceUntilIdle()
+
+        assertEquals(listOf("kyo", "kyot"), search.searches)
         assertEquals(listOf(cafe), vm.results)
     }
 

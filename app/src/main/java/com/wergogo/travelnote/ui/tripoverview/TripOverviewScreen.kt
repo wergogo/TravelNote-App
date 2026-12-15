@@ -39,12 +39,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -335,18 +337,29 @@ private fun SpentCard(trip: Trip, spent: Double, members: List<Member>) {
 
 private const val PLANS_SHOWN = 4
 
+// From this font size up, a day row has no room for a date column beside its plans.
+private const val STACKED_FONT_SCALE = 1.5f
+
 // The widest labels the agenda's columns may show, to size them.
 private val WEEKDAYS = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 private val AGENDA_TIMES_24H = listOf("00:00", "12:45", "23:59")
 private val AGENDA_TIMES_12H = listOf("10:00 AM", "12:45 PM")
 
-/** A day's row: "TUE 06/16" beside its plans with their times. Today's row is teal, with a label. */
+/**
+ * A day's row: "TUE 06/16" beside its plans with their times. Today's row is teal, with a label.
+ * At 150% font and up, the date goes on top and each plan's time sits above its name, so names
+ * keep the row's whole width instead of shrinking to a few letters.
+ */
 @Composable
 private fun AgendaDay(day: ItineraryItem.Day, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val content = if (day.isToday) colors.onPrimary else colors.onSurface
     // On today's teal row, even the quieter text stays full white to be read.
     val muted = if (day.isToday) colors.onPrimary else colors.onSurfaceVariant
+    val dateColor = if (day.isToday) content else colors.primary
+    val weekdayStyle = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp)
+    val dateStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black)
+    val stacked = LocalDensity.current.fontScale >= STACKED_FONT_SCALE
     Surface(
         onClick = onClick,
         color = if (day.isToday) colors.primary else colors.surface,
@@ -354,69 +367,104 @@ private fun AgendaDay(day: ItineraryItem.Day, onClick: () -> Unit) {
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // As wide as the widest weekday and date in the phone's font size, so every row lines
-            // up and large text never wraps "06/20".
-            val weekdayStyle = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp)
-            val dateStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black)
-            val dateWidth = maxOf(widestTextWidth(WEEKDAYS, weekdayStyle), widestTextWidth(listOf("00/00"), dateStyle))
-            Column(Modifier.width(dateWidth)) {
-                Text(
-                    weekdayLabel(day.dateKey).uppercase(),
-                    style = weekdayStyle,
-                    color = muted,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Text(
-                    dayLabel(day.dateKey),
-                    style = dateStyle,
-                    color = if (day.isToday) content else colors.primary,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (day.isToday) {
-                    Surface(color = colors.onPrimary, contentColor = colors.primary, shape = CircleShape) {
-                        Text("Today", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp))
-                    }
-                }
-                if (day.plans.isEmpty()) {
-                    Text("Nothing planned yet", style = MaterialTheme.typography.bodyMedium, color = muted)
-                }
-                // As wide as "12:45 PM" in the phone's font size: measured, because large text
-                // grows faster than a fixed width would, and AM or PM was cut off.
-                val use24Hour = LocalUse24HourClock.current
-                val timeStyle = MaterialTheme.typography.bodySmall
-                val timeWidth = widestTextWidth(if (use24Hour) AGENDA_TIMES_24H else AGENDA_TIMES_12H, timeStyle)
-                day.plans.take(PLANS_SHOWN).forEach { plan ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (stacked) {
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            displayTime(plan.time, use24Hour),
-                            style = timeStyle,
+                            weekdayLabel(day.dateKey).uppercase(),
+                            style = weekdayStyle,
                             color = muted,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.width(timeWidth)
+                            modifier = Modifier.alignByBaseline()
                         )
-                        Icon(
-                            plan.type.icon,
-                            contentDescription = null,
-                            tint = if (day.isToday) content else plan.type.iconColor,
-                            modifier = Modifier.size(16.dp)
+                        Text(
+                            dayLabel(day.dateKey),
+                            style = dateStyle,
+                            color = dateColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.alignByBaseline()
                         )
-                        Text(plan.headline(), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    if (day.isToday) TodayLabel()
                 }
-                if (day.plans.size > PLANS_SHOWN) {
-                    Text("+${day.plans.size - PLANS_SHOWN} more", style = MaterialTheme.typography.bodySmall, color = muted)
+                DayPlans(day, content, muted, stacked = true)
+            }
+        } else {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // As wide as the widest weekday and date in the phone's font size, so every row
+                // lines up and large text never wraps "06/20".
+                val dateWidth = maxOf(widestTextWidth(WEEKDAYS, weekdayStyle), widestTextWidth(listOf("00/00"), dateStyle))
+                Column(Modifier.width(dateWidth)) {
+                    Text(
+                        weekdayLabel(day.dateKey).uppercase(),
+                        style = weekdayStyle,
+                        color = muted,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(dayLabel(day.dateKey), style = dateStyle, color = dateColor, maxLines = 1, softWrap = false)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (day.isToday) TodayLabel()
+                    DayPlans(day, content, muted, stacked = false)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TodayLabel() {
+    val colors = MaterialTheme.colorScheme
+    Surface(color = colors.onPrimary, contentColor = colors.primary, shape = CircleShape) {
+        Text("Today", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp))
+    }
+}
+
+/**
+ * A day's first plans with their times and icons, then "+2 more". Side by side, the times share
+ * a column; [stacked], each time and icon sit above the plan's name, which may take two lines.
+ */
+@Composable
+private fun DayPlans(day: ItineraryItem.Day, content: Color, muted: Color, stacked: Boolean) {
+    if (day.plans.isEmpty()) {
+        Text("Nothing planned yet", style = MaterialTheme.typography.bodyMedium, color = muted)
+    }
+    val use24Hour = LocalUse24HourClock.current
+    val timeStyle = MaterialTheme.typography.bodySmall
+    // As wide as "12:45 PM" in the phone's font size: measured, because large text grows faster
+    // than a fixed width would, and AM or PM was cut off.
+    val timeWidth = if (stacked) null else widestTextWidth(if (use24Hour) AGENDA_TIMES_24H else AGENDA_TIMES_12H, timeStyle)
+    day.plans.take(PLANS_SHOWN).forEach { plan ->
+        val time = displayTime(plan.time, use24Hour)
+        val iconTint = if (day.isToday) content else plan.type.iconColor
+        if (timeWidth == null) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(time, style = timeStyle, color = muted, maxLines = 1, softWrap = false)
+                    Icon(plan.type.icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
+                }
+                Text(plan.headline(), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(time, style = timeStyle, color = muted, maxLines = 1, softWrap = false, modifier = Modifier.width(timeWidth))
+                Icon(plan.type.icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
+                Text(plan.headline(), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+    if (day.plans.size > PLANS_SHOWN) {
+        Text("+${day.plans.size - PLANS_SHOWN} more", style = MaterialTheme.typography.bodySmall, color = muted)
     }
 }
 

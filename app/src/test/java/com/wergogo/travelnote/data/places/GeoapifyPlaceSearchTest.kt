@@ -34,23 +34,33 @@ class GeoapifyPlaceSearchTest {
     }
 
     @Test
-    fun `nearby lists the street address and the places, nearest first`() = runTest {
+    fun `nearby lists the places around the point, nearest first, in one request`() = runTest {
         val search = search { url -> if ("/v2/places" in url) places else address }
 
         val names = search.nearby(48.8462, 2.3464).getOrThrow().map { it.name }
 
-        assertEquals(listOf("5 Rue Soufflot", "Le Comptoir", "Panthéon"), names)
+        // The street address there is My position's job (addressAt), so it isn't asked twice.
+        // Nearest by their own positions: the Panthéon is about 30 m away, Le Comptoir 125 m.
+        assertEquals(listOf("Panthéon", "Le Comptoir"), names)
+        assertEquals(1, requested.size)
     }
 
     @Test
-    fun `nearby still gives the address when the places lookup fails`() = runTest {
-        val search = search { url -> if ("/v2/places" in url) throw IOException("boom") else address }
+    fun `nearby works out how far each place is, nearest first`() = runTest {
+        // Without a bias, the Places API gives no distances.
+        val undistanced = """{"features":[
+            {"properties":{"name":"Panthéon","address_line1":"Panthéon","lat":48.8462,"lon":2.3460}},
+            {"properties":{"name":"Le Comptoir","address_line1":"Le Comptoir","lat":48.84625,"lon":2.3463}}]}"""
+        val search = search { undistanced }
 
-        assertEquals(listOf("5 Rue Soufflot"), search.nearby(48.8462, 2.3464).getOrThrow().map { it.name })
+        val places = search.nearby(48.8462, 2.3464).getOrThrow()
+
+        assertEquals(listOf("Le Comptoir", "Panthéon"), places.map { it.name })
+        assertEquals(listOf(9, 29), places.map { it.distanceMeters!!.toInt() })
     }
 
     @Test
-    fun `nearby fails when neither lookup works`() = runTest {
+    fun `nearby fails when the places lookup fails`() = runTest {
         val search = search { throw IOException("offline") }
 
         assertTrue(search.nearby(48.8462, 2.3464).isFailure)

@@ -3,7 +3,6 @@ package com.wergogo.travelnote.ui.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,11 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,19 +23,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.wergogo.travelnote.data.model.Member
 import com.wergogo.travelnote.data.model.Trip
-import com.wergogo.travelnote.data.model.TripVisibility
-import com.wergogo.travelnote.ui.theme.Success
-import com.wergogo.travelnote.ui.theme.Warning
 import com.wergogo.travelnote.util.DefaultImages
 import com.wergogo.travelnote.util.TripPhase
-import com.wergogo.travelnote.util.formatMoney
 import com.wergogo.travelnote.util.tripDateRangeLabel
 import com.wergogo.travelnote.util.tripPhase
 import com.wergogo.travelnote.util.tripPhaseLabel
@@ -161,52 +152,6 @@ fun MemberAvatarRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        }
-    }
-}
-
-/**
- * Horizontal progress bar: spent vs total budget.
- * Green when under budget, coral/orange when >= 90%.
- */
-@Composable
-fun BudgetBar(
-    spent: Double,
-    total: Double,
-    currency: String,
-    modifier: Modifier = Modifier
-) {
-    val fraction = if (total > 0) (spent / total).coerceIn(0.0, 1.0).toFloat() else 0f
-    val isWarning = spent / total.coerceAtLeast(0.01) >= 0.9
-    val trackColor = if (isWarning) Warning else Success
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        LinearProgressIndicator(
-            progress = { fraction },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(MaterialTheme.shapes.small),
-            color = trackColor,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-        Spacer(Modifier.height(4.dp))
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "${formatMoney(currency, spent)} spent / ${formatMoney(currency, total)} total",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            val remaining = total - spent
-            Text(
-                text = "${formatMoney(currency, remaining.coerceAtLeast(0.0))} left",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isWarning) Warning else Success,
-                fontWeight = FontWeight.Medium
-            )
         }
     }
 }

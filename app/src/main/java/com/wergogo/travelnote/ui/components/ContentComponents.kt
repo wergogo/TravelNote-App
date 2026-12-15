@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,12 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.wergogo.travelnote.data.model.ExpenseCategory
-import com.wergogo.travelnote.ui.theme.Success
 import com.wergogo.travelnote.util.DefaultImages
-import com.wergogo.travelnote.util.formatMoney
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -60,45 +54,6 @@ fun AuthorTag(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-}
-
-/** Colored pill chip for an expense category. */
-@Composable
-fun CategoryChip(
-    category: ExpenseCategory,
-    modifier: Modifier = Modifier
-) {
-    val color = category.color
-    SuggestionChip(
-        onClick = {},
-        label = {
-            Text(
-                text = category.displayName(),
-                style = MaterialTheme.typography.labelSmall
-            )
-        },
-        colors = SuggestionChipDefaults.suggestionChipColors(
-            containerColor = color.copy(alpha = 0.15f),
-            labelColor = color
-        ),
-        modifier = modifier
-    )
-}
-
-/** Green currency amount with tabular figures. */
-@Composable
-fun AmountText(
-    amount: Double,
-    currency: String,
-    modifier: Modifier = Modifier
-) {
-    Text(
-        text = formatMoney(currency, amount),
-        style = MaterialTheme.typography.bodyMedium,
-        color = Success,
-        fontWeight = FontWeight.Medium,
-        modifier = modifier
-    )
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

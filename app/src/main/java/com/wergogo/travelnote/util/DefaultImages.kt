@@ -22,7 +22,9 @@ object DefaultImages {
         "cover_city"      to R.drawable.cover_city,
         "cover_forest"    to R.drawable.cover_forest,
         "cover_desert"    to R.drawable.cover_desert,
-        "cover_snow"      to R.drawable.cover_snow
+        "cover_snow"      to R.drawable.cover_snow,
+        "cover_bridge"    to R.drawable.cover_bridge,
+        "cover_road"      to R.drawable.cover_road
     )
 
     fun avatar(id: String?): Int = avatars[id] ?: R.drawable.avatar_fallback

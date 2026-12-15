@@ -4,6 +4,18 @@ Version 1.0 was the final project for a university mobile-development course: an
 idea, approved by the instructors and built solo. It is now being developed further as a personal
 project.
 
+Version 1.0.4 adds:
+- trip map pins that join one group, like "3–5", where they would overlap, and zoom in when tapped;
+- place search that leans toward the day's places, the trip's saved places before you type, and a
+  search box on the map, to move the pin to the exact spot;
+- the phone's position looked up only on today's page, and fewer place search requests;
+- sharper trip covers in WebP, with a bridge and a road to choose, in less space;
+- trip page rows that stack at large font sizes, so plan names stay readable;
+- a release APK of about 20 MB, down from 22 MB, mostly thanks to the covers;
+- bug fixes:
+  - Near you no longer times out where nothing is around;
+  - the booking field's label stays on one line at the largest font.
+
 Version 1.0.3 adds:
 - a trip page with an agenda of the days, today highlighted, and a trip map;
 - a timeline day screen with a floating add dock and a Select mode;

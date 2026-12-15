@@ -23,5 +23,11 @@ class FakePlaceSearch(override val isAvailable: Boolean = true) : PlaceSearch {
         return searchResults[text] ?: searchResult
     }
 
-    override suspend fun addressAt(lat: Double, lng: Double): Result<Place?> = addressResult
+    /** How many addresses were looked up. */
+    var addressLookups = 0
+
+    override suspend fun addressAt(lat: Double, lng: Double): Result<Place?> {
+        addressLookups++
+        return addressResult
+    }
 }

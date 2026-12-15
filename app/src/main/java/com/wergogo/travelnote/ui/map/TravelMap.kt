@@ -43,6 +43,9 @@ import org.maplibre.geojson.Point
 /** A pin on a [TravelMap]: its position and the short label drawn on it ("1", "2" …). */
 data class MapPin(val lat: Double, val lng: Double, val label: String)
 
+/** Where a [TravelMap] should move to. Each new [serial] moves it again, even to the same spot. */
+data class MapTarget(val lat: Double, val lng: Double, val zoom: Double = 17.0, val serial: Int = 0)
+
 // OpenFreeMap's "Liberty" style: free, no key, no sign-up, commercial use allowed.
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val PIN_SOURCE = "travelnote-pins"            // every pin but the picked one, grouped when they'd overlap
@@ -58,8 +61,8 @@ private const val PICKED_LABEL_COLOR = "#3B0A00"      // dark on coral, like the
 /**
  * A MapLibre map with OpenFreeMap tiles. It shows [pins] and frames them whenever they change,
  * opens at [start] when there are none, centres on [focus] and draws its pin larger and in coral
- * when that changes, and reports where the map's centre settles after a move ([onCenterChange],
- * for dropping a pin). Zoomed out, pins that would overlap join one group labelled with their
+ * when that changes, moves to [moveTo] when that changes, and reports where the map's centre
+ * settles after a move ([onCenterChange], for dropping a pin). Zoomed out, pins that would overlap join one group labelled with their
  * numbers ("3–5"), and tapping a group zooms in until it splits. MapLibre's
  * attribution button credits OpenStreetMap and OpenFreeMap, as their terms ask. Previews and
  * screenshot tests can't run MapLibre's native code, so they draw a placeholder.
@@ -70,6 +73,7 @@ fun TravelMap(
     modifier: Modifier = Modifier,
     start: Pair<Double, Double>? = null,
     focus: MapPin? = null,
+    moveTo: MapTarget? = null,
     onCenterChange: ((lat: Double, lng: Double) -> Unit)? = null
 ) {
     if (LocalInspectionMode.current) {
@@ -127,6 +131,10 @@ fun TravelMap(
         // Redraw to highlight the focused pin, without framing all the pins again.
         loaded.style?.let { showPins(it, pins, focus) }
         focus?.let { loaded.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(it.lat, it.lng), 15.0)) }
+    }
+    LaunchedEffect(map, moveTo) {
+        val loaded = map ?: return@LaunchedEffect
+        moveTo?.let { loaded.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(it.lat, it.lng), it.zoom)) }
     }
     AndroidView(factory = { mapView }, modifier = modifier)
 }

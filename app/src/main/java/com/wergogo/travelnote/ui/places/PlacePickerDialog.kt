@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,6 +74,11 @@ import com.wergogo.travelnote.util.LocationHelper
 import com.wergogo.travelnote.util.LocationHelper.LOCATION_PERMISSIONS
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.wergogo.travelnote.ui.map.MapTarget
 
 /**
  * Choosing a place for the day [dateKey] of trip [tripId]: a search, the places already saved on
@@ -126,9 +132,15 @@ fun PlacePickerDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         if (onMap) {
             MapPickContent(
-                start = vm.lastPosition,
+                start = vm.mapStart,
+                query = vm.query,
+                onQueryChange = vm::onQueryChange,
+                suggestions = vm.results,
+                chosen = vm.mapChosen,
+                canSearch = vm.canSearch,
+                onChoose = vm::chooseOnMap,
                 onBack = { onMap = false },
-                onUse = { lat, lng -> scope.launch { onPick(vm.placeAt(lat, lng)) } }
+                onUse = { lat, lng -> scope.launch { onPick(vm.useSpot(lat, lng)) } }
             )
             return@Dialog
         }
@@ -155,7 +167,8 @@ fun PlacePickerDialog(
             onNearMe = { vm.showNearby(); findPosition() },
             onPick = onPick,
             onUseTyped = onUseTyped,
-            onPickOnMap = { onMap = true },
+            onShowOnMap = { vm.chooseOnMap(it); onMap = true },
+            onPickOnMap = { vm.clearMapChoice(); onMap = true },
             onDismiss = onDismiss
         )
     }
@@ -185,6 +198,7 @@ internal fun PlacePickerContent(
     findingPositionAddress: Boolean = false,
     onPickPosition: () -> Unit = { positionPlace?.let(onPick) },
     onNearMe: () -> Unit = {},
+    onShowOnMap: (Place) -> Unit = {},   // a search result, to set its exact spot on the map
     onUseTyped: ((String) -> Unit)? = null,
     onPickOnMap: () -> Unit = {},
     onDismiss: () -> Unit
@@ -279,7 +293,14 @@ internal fun PlacePickerContent(
                     val detail = listOf(place.kind, distanceLabel(place.distanceMeters), place.address)
                         .filter { it.isNotBlank() }
                         .joinToString(" · ")
-                    PlaceRow(Icons.Default.Place, place.name, detail) { onPick(place) }
+                    val showOnMap: (@Composable () -> Unit)? = if (!typing) null else {
+                        {
+                            IconButton(onClick = { onShowOnMap(place) }) {
+                                Icon(Icons.Outlined.Map, contentDescription = "Show ${place.name} on the map")
+                            }
+                        }
+                    }
+                    PlaceRow(Icons.Default.Place, place.name, detail, action = showOnMap) { onPick(place) }
                 }
             }
             if (canSearch) {
@@ -290,28 +311,64 @@ internal fun PlacePickerContent(
 }
 
 @Composable
-private fun PlaceRow(icon: ImageVector, title: String, detail: String, onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp)
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (detail.isNotBlank()) {
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun PlaceRow(
+    icon: ImageVector,
+    title: String,
+    detail: String,
+    action: (@Composable () -> Unit)? = null,   // a button at the row's end
+    onClick: () -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f).clickable(onClick = onClick).padding(vertical = 10.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                if (detail.isNotBlank()) {
+                    Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
+        action?.invoke()
     }
 }
 
-/** A full-screen map with a pin fixed in the middle: move the map under it, then use that spot. */
+/**
+ * Pick on the map: a full-screen map with a pin fixed in the middle, and a search box over it.
+ * Choosing a suggestion moves the map there; moving the map puts the pin on the exact spot, and
+ * Use this spot takes it. A [chosen] place shows above the button. [map] draws the map (a stand-in
+ * in tests, where MapLibre can't run).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MapPickContent(start: Pair<Double, Double>?, onBack: () -> Unit, onUse: (lat: Double, lng: Double) -> Unit) {
+internal fun MapPickContent(
+    start: Pair<Double, Double>?,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    suggestions: List<Place>,
+    chosen: Place?,
+    canSearch: Boolean,
+    onChoose: (Place) -> Unit,
+    onBack: () -> Unit,
+    onUse: (lat: Double, lng: Double) -> Unit,
+    map: @Composable (
+        start: Pair<Double, Double>?,
+        moveTo: MapTarget?,
+        onCenter: (lat: Double, lng: Double) -> Unit,
+        modifier: Modifier
+    ) -> Unit = { at, moveTo, onCenter, modifier ->
+        TravelMap(pins = emptyList(), start = at, moveTo = moveTo, onCenterChange = onCenter, modifier = modifier)
+    }
+) {
     var center by remember { mutableStateOf(start) }
     var finding by remember { mutableStateOf(false) }
+    var moveTo by remember { mutableStateOf<MapTarget?>(null) }
+    // Suggestions show once the text is edited here, not for what was typed in the list.
+    var suggesting by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -324,12 +381,7 @@ private fun MapPickContent(start: Pair<Double, Double>?, onBack: () -> Unit, onU
         }
     ) { innerPadding ->
         Box(Modifier.padding(innerPadding).fillMaxSize()) {
-            TravelMap(
-                pins = emptyList(),
-                start = start,
-                onCenterChange = { lat, lng -> center = lat to lng },
-                modifier = Modifier.fillMaxSize()
-            )
+            map(start, moveTo, { lat, lng -> center = lat to lng }, Modifier.fillMaxSize())
             // The pin's tip marks the centre of the map.
             Icon(
                 Icons.Default.Place,
@@ -337,16 +389,67 @@ private fun MapPickContent(start: Pair<Double, Double>?, onBack: () -> Unit, onU
                 tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.align(Alignment.Center).offset(y = (-22).dp).size(44.dp)
             )
-            Button(
-                onClick = { center?.let { finding = true; onUse(it.first, it.second) } },
-                enabled = center != null && !finding,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp)
+            if (canSearch) {
+                Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(12.dp)) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { onQueryChange(it); suggesting = true },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        placeholder = { Text("Search for a place") },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (suggesting && query.isNotBlank() && suggestions.isNotEmpty()) {
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                        ) {
+                            Column(Modifier.padding(horizontal = 12.dp)) {
+                                suggestions.take(MAP_SUGGESTIONS).forEach { place ->
+                                    PlaceRow(Icons.Default.Place, place.name, place.address) {
+                                        onChoose(place)
+                                        moveTo = MapTarget(place.lat, place.lng, serial = (moveTo?.serial ?: 0) + 1)
+                                        suggesting = false
+                                        keyboard?.hide()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 24.dp)
             ) {
-                Text(if (finding) "Finding the address…" else "Use this spot")
+                if (chosen != null) {
+                    Surface(shape = MaterialTheme.shapes.medium, shadowElevation = 4.dp, modifier = Modifier.padding(bottom = 12.dp)) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            Text(chosen.name, style = MaterialTheme.typography.titleSmall)
+                            if (chosen.address.isNotBlank()) {
+                                Text(chosen.address, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("Move the map to set the exact spot", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+                Button(
+                    onClick = { center?.let { finding = true; onUse(it.first, it.second) } },
+                    enabled = center != null && !finding
+                ) {
+                    Text(if (finding) "Finding the address…" else "Use this spot")
+                }
             }
         }
     }
 }
+
+private const val MAP_SUGGESTIONS = 5
 
 /** The free Geoapify plan asks for a link to Geoapify near its data; OpenStreetMap is the source. */
 @Composable
@@ -387,11 +490,36 @@ private fun PlacePickerPreview() {
                 Place("Panthéon", "Place du Panthéon, Paris", 48.8462, 2.3460, kind = "Sights", distanceMeters = 120.0)
             ),
             nearbyShown = true,
+            tripPlaces = listOf(
+                Place("Hôtel des Grands Hommes", "17 Place du Panthéon, Paris", 48.8467, 2.3445),
+                Place("Gare de Lyon", "Place Louis-Armand, Paris", 48.8443, 2.3743)
+            ),
+            searchNear = "you",
             isLoading = false,
             message = null,
             positionPlace = Place("5 Rue Soufflot", "75005 Paris, France", 48.8462, 2.3464),
             onPick = {},
             onDismiss = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MapPickPreview() {
+    TravelnoteTheme {
+        MapPickContent(
+            start = null,
+            query = "fushimi inari",
+            onQueryChange = {},
+            suggestions = emptyList(),
+            chosen = Place("Fushimi Inari Taisha", "Fukakusa, Fushimi-ku, Kyoto", 34.9671, 135.7727),
+            canSearch = true,
+            onChoose = {},
+            onBack = {},
+            onUse = { _, _ -> },
+            // MapLibre can't draw in previews or screenshot tests.
+            map = { _, _, _, modifier -> Box(modifier.background(MaterialTheme.colorScheme.tertiaryContainer)) }
         )
     }
 }

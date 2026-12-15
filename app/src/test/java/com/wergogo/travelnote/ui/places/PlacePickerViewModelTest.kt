@@ -37,6 +37,53 @@ class PlacePickerViewModelTest {
     ) = PlacePickerViewModel(search, dateKey = day, today = { today }, loadTrip = { trip }, destinationPoints = points)
 
     @Test
+    fun `a place chosen for the map keeps its name and address where the pin was moved`() = runTest {
+        val vm = PlacePickerViewModel(search)
+        vm.chooseOnMap(temple)
+
+        val spot = vm.useSpot(34.9953, 135.7853)   // about 50 m away: the gate, say
+
+        assertEquals(Place("Kiyomizu Dera", "Higashiyama, Kyoto", 34.9953, 135.7853), spot)
+        assertEquals(0, search.addressLookups)
+    }
+
+    @Test
+    fun `a spot far from the chosen place is named by the address there, like a dropped pin`() = runTest {
+        search.addressResult = Result.success(Place("Gojo-dori", "Kyoto", 0.0, 0.0))
+        val vm = PlacePickerViewModel(search)
+        vm.chooseOnMap(temple)
+
+        val spot = vm.useSpot(34.9949, 135.7600)   // about 2 km west
+
+        assertEquals(Place("Gojo-dori", "Kyoto", 34.9949, 135.7600), spot)
+        assertEquals(1, search.addressLookups)
+    }
+
+    @Test
+    fun `with nothing chosen, the spot is named by the address there`() = runTest {
+        search.addressResult = Result.success(Place("5 Rue Soufflot", "75005 Paris", 0.0, 0.0))
+        val vm = PlacePickerViewModel(search)
+        vm.chooseOnMap(temple)
+        vm.clearMapChoice()
+
+        assertEquals("5 Rue Soufflot", vm.useSpot(48.8462, 2.3464).name)
+    }
+
+    @Test
+    fun `the map opens at the chosen place, else the phone, else the day's place`() = runTest {
+        val vm = pickerFor("2026-08-04", TripPlaces(places = listOf(SavedPlace(temple, "2026-08-04", 2))))
+        advanceUntilIdle()
+        assertEquals(34.9949 to 135.7850, vm.mapStart)
+
+        vm.onPosition(35.0, 135.77)
+        advanceUntilIdle()
+        assertEquals(35.0 to 135.77, vm.mapStart)
+
+        vm.chooseOnMap(hotel)
+        assertEquals(34.7020 to 135.5120, vm.mapStart)
+    }
+
+    @Test
     fun `places from this trip load as the picker opens`() = runTest {
         val vm = pickerFor("2026-08-06", TripPlaces(places = listOf(SavedPlace(hotel, "2026-08-02", 1), SavedPlace(temple, "2026-08-04", 2))))
         advanceUntilIdle()

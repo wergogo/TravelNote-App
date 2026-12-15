@@ -13,6 +13,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * State for the place picker: places near the phone, search results, the phone's position, and
@@ -175,8 +180,37 @@ class PlacePickerViewModel(
         }
     }
 
-    /** The phone's position, once known, so the map can open there. */
-    val lastPosition: Pair<Double, Double>? get() = position
+    /** The place being set on the map: a search result, there to be moved to its exact spot. */
+    var mapChosen by mutableStateOf<Place?>(null)
+        private set
+
+    fun chooseOnMap(place: Place) {
+        mapChosen = place
+    }
+
+    fun clearMapChoice() {
+        mapChosen = null
+    }
+
+    /** Where Pick on the map opens: the chosen place, else the phone, else where search leans. */
+    val mapStart: Pair<Double, Double>?
+        get() = mapChosen?.let { it.lat to it.lng }
+            ?: position
+            ?: dayPlace?.let { it.lat to it.lng }
+            ?: destinationPoints[destination]
+
+    /**
+     * The place for the spot under the map's pin. Near the place chosen on the map, it keeps that
+     * place's name and address at the exact spot, with no request; anywhere else, it's a dropped
+     * pin, named by the address there.
+     */
+    suspend fun useSpot(lat: Double, lng: Double): Place {
+        val chosen = mapChosen
+        if (chosen != null && metersBetween(chosen.lat, chosen.lng, lat, lng) <= KEEP_NAME_WITHIN_M) {
+            return chosen.copy(lat = lat, lng = lng, distanceMeters = null)
+        }
+        return placeAt(lat, lng)
+    }
 
     /** A place for a pin dropped on the map: the address there, kept at the pin's own position. */
     suspend fun placeAt(lat: Double, lng: Double): Place {
@@ -206,7 +240,17 @@ class PlacePickerViewModel(
     companion object {
         const val SEARCH_PAUSE_MS = 350L
         const val MIN_SEARCH_LENGTH = 2
+        // Moved further than this, the pin is somewhere else, not the chosen place's exact spot.
+        const val KEEP_NAME_WITHIN_M = 500.0
     }
+}
+
+/** The distance between two points on the Earth, in metres. */
+internal fun metersBetween(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
+    val p1 = Math.toRadians(lat1)
+    val p2 = Math.toRadians(lat2)
+    val h = sin((p2 - p1) / 2).pow(2) + cos(p1) * cos(p2) * sin(Math.toRadians(lng2 - lng1) / 2).pow(2)
+    return 2 * 6_371_000.0 * asin(sqrt(h))
 }
 
 /** "48.8462, 2.3464", with dot decimals whatever the device language. */

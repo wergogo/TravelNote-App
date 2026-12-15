@@ -3,6 +3,7 @@ package com.wergogo.travelnote.ui.places
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.wergogo.travelnote.data.model.Place
@@ -22,6 +23,7 @@ class PlacePickerContentTest {
     val compose = createComposeRule()
 
     private var picked: Place? = null
+    private var shownOnMap: Place? = null
     private var typed: String? = null
     private var pickedPosition = false
     private var askedNearMe = false
@@ -34,7 +36,8 @@ class PlacePickerContentTest {
         typedNames: Boolean = false,
         nearbyShown: Boolean = true,
         tripPlaces: List<Place> = emptyList(),
-        searchNear: String? = null
+        searchNear: String? = null,
+        results: List<Place> = emptyList()
     ) {
         compose.setContent {
             TravelnoteTheme {
@@ -42,7 +45,7 @@ class PlacePickerContentTest {
                     query = query,
                     onQueryChange = {},
                     canSearch = canSearch,
-                    results = emptyList(),
+                    results = results,
                     nearby = emptyList(),
                     nearbyShown = nearbyShown,
                     tripPlaces = tripPlaces,
@@ -54,6 +57,7 @@ class PlacePickerContentTest {
                     findingPositionAddress = finding,
                     onPickPosition = { pickedPosition = true },
                     onNearMe = { askedNearMe = true },
+                    onShowOnMap = { shownOnMap = it },
                     onUseTyped = if (typedNames) ({ typed = it }) else null,
                     onDismiss = {}
                 )
@@ -114,6 +118,16 @@ class PlacePickerContentTest {
         compose.onNodeWithText("NALY.TENMA").performClick()
 
         assertEquals(hotel, picked)
+    }
+
+    @Test
+    fun `each search result can be shown on the map, to set its exact spot`() {
+        val temple = Place("Kiyomizu Dera", "Higashiyama, Kyoto", 34.9949, 135.7850)
+        showPicker(query = "kiyo", results = listOf(temple))
+
+        compose.onNodeWithContentDescription("Show Kiyomizu Dera on the map").performClick()
+
+        assertEquals(temple, shownOnMap)
     }
 
     @Test

@@ -289,6 +289,16 @@ internal fun PlacePickerContent(
                     )
                 }
                 if (!typing && isLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
+                if (!typing && !isLoading && message == null && positionPlace != null && nearby.isEmpty()) {
+                    item {
+                        Text(
+                            "No places found within 500 m",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+                }
                 items(if (typing) results else nearby) { place ->
                     val detail = listOf(place.kind, distanceLabel(place.distanceMeters), place.address)
                         .filter { it.isNotBlank() }

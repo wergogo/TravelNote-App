@@ -23,13 +23,11 @@ class GeoapifyApiTest {
     }
 
     @Test
-    fun `nearby places are searched in a circle around the point, nearest first`() {
+    fun `nearby places are searched in a circle around the point, with no bias`() {
+        // A proximity bias made an area with nothing around take 4 to 9 seconds to answer.
         val url = GeoapifyApi.placesUrl(48.8462, 2.3464, "key")
         assertTrue(url, url.startsWith("https://api.geoapify.com/v2/places?categories="))
-        assertTrue(
-            url,
-            url.endsWith("&filter=circle:2.346400,48.846200,500&bias=proximity:2.346400,48.846200&limit=20&apiKey=key")
-        )
+        assertTrue(url, url.endsWith("&filter=circle:2.346400,48.846200,500&limit=20&apiKey=key"))
     }
 
     @Test

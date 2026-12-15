@@ -102,6 +102,13 @@ class PlacePickerContentTest {
     }
 
     @Test
+    fun `Near you says so when nothing is around`() {
+        showPicker(position = Place("Vista Del Lago Road", "Mendocino County, CA", 39.2373, -123.15), nearbyShown = true)
+
+        compose.onNodeWithText("No places found within 500 m").assertExists()
+    }
+
+    @Test
     fun `on today's page, the places near you show without asking`() {
         showPicker(position = Place("5 Rue Soufflot", "75005 Paris", 48.8462, 2.3464), nearbyShown = true)
 

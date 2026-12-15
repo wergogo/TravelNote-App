@@ -40,8 +40,23 @@ class GeoapifyPlaceSearchTest {
         val names = search.nearby(48.8462, 2.3464).getOrThrow().map { it.name }
 
         // The street address there is My position's job (addressAt), so it isn't asked twice.
-        assertEquals(listOf("Le Comptoir", "Panthéon"), names)
+        // Nearest by their own positions: the Panthéon is about 30 m away, Le Comptoir 125 m.
+        assertEquals(listOf("Panthéon", "Le Comptoir"), names)
         assertEquals(1, requested.size)
+    }
+
+    @Test
+    fun `nearby works out how far each place is, nearest first`() = runTest {
+        // Without a bias, the Places API gives no distances.
+        val undistanced = """{"features":[
+            {"properties":{"name":"Panthéon","address_line1":"Panthéon","lat":48.8462,"lon":2.3460}},
+            {"properties":{"name":"Le Comptoir","address_line1":"Le Comptoir","lat":48.84625,"lon":2.3463}}]}"""
+        val search = search { undistanced }
+
+        val places = search.nearby(48.8462, 2.3464).getOrThrow()
+
+        assertEquals(listOf("Le Comptoir", "Panthéon"), places.map { it.name })
+        assertEquals(listOf(9, 29), places.map { it.distanceMeters!!.toInt() })
     }
 
     @Test

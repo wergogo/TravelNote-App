@@ -11,13 +11,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.wergogo.travelnote.util.metersBetween
 import java.time.LocalDate
 import java.util.Locale
-import kotlin.math.asin
-import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * State for the place picker: places near the phone, search results, the phone's position, and
@@ -243,14 +239,6 @@ class PlacePickerViewModel(
         // Moved further than this, the pin is somewhere else, not the chosen place's exact spot.
         const val KEEP_NAME_WITHIN_M = 500.0
     }
-}
-
-/** The distance between two points on the Earth, in metres. */
-internal fun metersBetween(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
-    val p1 = Math.toRadians(lat1)
-    val p2 = Math.toRadians(lat2)
-    val h = sin((p2 - p1) / 2).pow(2) + cos(p1) * cos(p2) * sin(Math.toRadians(lng2 - lng1) / 2).pow(2)
-    return 2 * 6_371_000.0 * asin(sqrt(h))
 }
 
 /** "48.8462, 2.3464", with dot decimals whatever the device language. */

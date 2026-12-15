@@ -10,6 +10,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
+import com.wergogo.travelnote.util.metersBetween
 
 /**
  * Place names from Geoapify (free plan: 3,000 requests a day, results may be stored). The free plan
@@ -23,8 +24,10 @@ class GeoapifyPlaceSearch(
     override val isAvailable: Boolean = apiKey.isNotBlank()
 
     override suspend fun nearby(lat: Double, lng: Double): Result<List<Place>> = guarded {
+        // The request carries no bias (see placesUrl), so the distances are worked out here.
         GeoapifyApi.parseFeatures(get(GeoapifyApi.placesUrl(lat, lng, apiKey)))
-            .sortedBy { it.distanceMeters ?: Double.MAX_VALUE }
+            .map { it.copy(distanceMeters = metersBetween(lat, lng, it.lat, it.lng)) }
+            .sortedBy { it.distanceMeters }
     }
 
     override suspend fun search(text: String, lat: Double?, lng: Double?): Result<List<Place>> = guarded {
@@ -62,10 +65,11 @@ internal object GeoapifyApi {
     fun reverseUrl(lat: Double, lng: Double, key: String): String =
         "$BASE/v1/geocode/reverse?lat=${coord(lat)}&lon=${coord(lng)}&apiKey=${encode(key)}"
 
+    // No proximity bias: with one, an area with nothing around took 4 to 9 seconds to answer.
     fun placesUrl(lat: Double, lng: Double, key: String, radiusMeters: Int = 500, limit: Int = 20): String =
         "$BASE/v2/places?categories=$NEARBY_CATEGORIES" +
             "&filter=circle:${coord(lng)},${coord(lat)},$radiusMeters" +
-            "&bias=proximity:${coord(lng)},${coord(lat)}&limit=$limit&apiKey=${encode(key)}"
+            "&limit=$limit&apiKey=${encode(key)}"
 
     fun autocompleteUrl(text: String, lat: Double?, lng: Double?, key: String, limit: Int = 8): String {
         val bias = if (lat != null && lng != null) "&bias=proximity:${coord(lng)},${coord(lat)}" else ""
